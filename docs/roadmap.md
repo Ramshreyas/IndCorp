@@ -1,0 +1,279 @@
+# IndCorp — Roadmap & Planning Record
+
+Status: **P0 — Planning**
+Last updated: turn 5 of planning. Update the change log at the bottom and the phase table when things move.
+
+Source documents: `brief` (primary brief), `notes.pdf` (origin notes — pipeline-first, later pivoted to model-first).
+
+---
+
+## 1. One-sentence pitch (draft — not final)
+
+> An open, domain-adapted small language model that turns Indian corporate filings (DRHPs, annual
+> reports) into validated, provenance-tagged JSON — matching frontier-model extraction quality at a
+> fraction of the cost, running locally, with guaranteed schema compliance.
+
+Not final. `§9 O12` requires we pick one claim and be able to prove it. The "beyond RAG" framing
+from `brief` should not lead, because it is not provable at this scale (see `§7 R1`).
+
+---
+
+## 2. Where we are
+
+| Phase | Name | Status | Notes |
+|---|---|---|---|
+| P0 | Planning & decisions | **complete** | All 14 listed decisions resolved (t10). Open items moved to `§4` |
+| P1 | Corpus acquisition & snapshot | 0% | **Approved to start** (O8). Time-sensitive (`§7 R4`) |
+| P2 | Parsing & structuring | 0% | Highest engineering risk (`§7 R2`) |
+| P3 | Schema v1 + gold set + baselines | **in progress** | Schema v0 drafted for review (`docs/schema/v0/drhp.py`). Long pole in calendar time (`§7 R3`) |
+| P4 | Continuous pre-training | 0% | Blocked on P2 |
+| P5 | SFT + constrained decoding | 0% | Blocked on P3 |
+| P6 | Evaluation & ablations | 0% | Harness starts in P3, not P6 |
+| P7 | Release (models, dataset, Space, blog) | 0% | Packaging decided in P0, executed last |
+
+Nothing is on disk yet except `brief`, `notes.pdf`, this file, and the schema v0 draft. No repo scaffold, no code.
+
+---
+
+## 3. Decisions locked
+
+| # | Decision | Rationale |
+|---|---|---|
+| D1 | **India as the wedge** — DRHPs + annual reports + exchange disclosures | English-only (dodges EU multilingual fragmentation), under-served vs SEC EDGAR, high disclosure volume |
+| D2 | **Qwen3 family, Apache-2.0** | True open licence. Llama's community licence (acceptable-use + naming clause) contradicts "absolutely everything open source" |
+| D3 | **Start from a clean base model**, not a pre-fine-tuned extractor (NuExtract, Lift, etc.) | Avoids format "training tax"; base model has maximum plasticity for CPT. See `notes.pdf` |
+| D4 | **Corpus sourced first-hand** from SEBI / BSE / NSE / issuer / lead-manager sites. Never aggregators | Aggregator ToS (Chittorgarh, Prime Database, Trendlyne) likely prohibit redistribution; they also re-host copyrighted text |
+| D5 | **Legal basis is strong**: DRHPs are mandatory public disclosure (ICDR 2018 Reg 26); annual reports likewise (LODR Reg 34/36/46). DPDP 2023 s.3(c)(ii)(B) puts that personal data out of scope | Documented in `§8` |
+| D6 | **Eval-first**: frozen gold set and baseline numbers exist *before* any training run | A checkpoint without a benchmark is not releasable |
+| D7 | **Schema extraction is the product**; Q&A is a downstream byproduct, not a training objective | Avoids objective interference (strict JSON vs conversational prose) |
+| D8 | **Full open release**: code + weights + annotations + eval | User requirement. Implies no commercial moat — deliberate (`§9 O12`) |
+| D9 | **Compute**: DGX Spark (full-FT / long-ctx eval), 4090 (QLoRA, fast eval), RunPod for large runs | Budget $400–600 cloud of a $2k ceiling; rest to labelling |
+| D10 | **Demo on HF ZeroGPU Space** | Free, H200-backed, quota-throttled — matches "throttled demo" requirement at $0 idle cost |
+| D11 | **Provenance as a parallel channel** — clean payload + `evidence` map keyed by JSON path with page/char spans | Enables exact-span eval, auditability, and is the most defensible differentiator |
+| D12 | **Vision at ingestion, text at training.** A VLM (Docling / Qwen2.5-VL / olmOCR class) parses PDFs offline into layout-faithful text + tables; CPT/SFT run on a text base model | Solves R2 (tables) and the OCR path without a 5–8× token inflation in the training budget. Vision-in-base would roughly quadruple CPT cost and kill the local/ZeroGPU deployment stories |
+| D13 | **Single deployment story: 8B @ BF16**, self-hosted on a single 24GB GPU / server / ZeroGPU. Edge and consumer-GPU (Q4) targets explicitly **out of scope** | A Q4 SKU is a second artifact to validate, card, and support for a claim we don't care about. One tier = one model card, one Space, one eval, one benchmark row |
+| D14 | **Model size: 8B only.** No 1.7B release tier | The 1.7B tier existed to serve edge/CPU, which D13 retires. Keep it as an ablation at most (does CPT help more at small scale?) but do not ship it |
+| D15 | **Split strategy (O5): three-way temporal + template-stratified reporting.** Train ≤2023-12-31; dev 2024 H1; test 2024-07-01 → 2025-12-31, frozen and evaluated once | Temporal is defensible to reviewers and needs no decontamination gymnastics. Near-dup removal across the boundary (MinHash LSH, 10-shingle, Jaccard ≥0.7) plus a 13-gram overlap check against test |
+| D16 | **Replay mix (O7): 15% general data**, fixed seed, held constant across runs | The usual 10–20% band. Accept ≤3% relative regression on a general held-out benchmark; measure before/after rather than trusting the ratio. Full-FT LR 1e-5–3e-5, cosine with warmup |
+| D17 | **Benchmark is a first-class artifact (O16): `munim-bench`**, shipped separately with its own card, datasheet, license (CC-BY-4.0 annotations) and reported IAA | A rigorous open Indian-filings benchmark outlives the model and is arguably the more valuable release. Six task types: section extraction, full-document assembly, reconciliation, **absent-field detection**, table extraction, temporal generalisation |
+| D18 | **Release includes parsed text (O18)**: PDFs + parsed text + page spans + hashes + takedown policy | *Correction to an earlier note*: parsed text does **not** sidestep copyright — it is a derivative of the same work, so the legal posture is the same as shipping the PDFs. We ship it because it is far more useful and the marginal risk is comparable, not because it is safer |
+| D19 | **Cost targets (O19), measured not asserted**: ≤ **$0.10 amortised per 500-page DRHP** on one 4090 with vLLM batching, and ≥ **10× cheaper than a frontier API** on the same task | Not $0.01: generation is the bottleneck (~125k output tokens/doc across chunks at ~40 tok/s unbatched ≈ 1 hr). Batching and selective chunking are what earn the target. Report measured tokens in/out, wall-clock and $/doc |
+| D20 | **Annotation tooling (O20): Argilla**, with a **Pydantic validator on save** | Span annotation, HF-native, self-hostable. The hard rule is that every record is schema-validated on save, so a malformed annotation cannot enter the gold set — tooling enforces the contract instead of drifting from it. Guideline written first, 3-doc pilot, measure hrs/doc |
+| D21 | **Name: `munim`** — model family, benchmark, and project identity. HF org handle **`munim-lm`** | Confirmed t10. See `§11` for the trademark caveat that motivated the distinguishable handle |
+| D22 | **Kill criteria defined up front** | See `§10`. Writing these while optimistic is far easier than in month four |
+| D23 | **Teacher strategy (O6): two teachers, split by role.** Claude Sonnet for precision on the hard sections (~2k chunks); strongest open-weight model via HF Inference Providers `:cheapest` for bulk (~8k chunks); **disagreement between the two routes the field to human review** | Frontier wins on dense legal prose (risk factors, RPT, litigation); open-weight is ~10× cheaper on mechanical sections. Disagreement-driven routing turns teacher difference into an active-learning signal for the gold set — it attacks the 300–400 hr labelling bottleneck by telling you *which* documents deserve hours. Budget ~$265 (cached) + ~$35 vs ~$405 uncached; prompt caching is mandatory, not optional |
+| D24 | **Teacher selection is data-driven and re-checked at P3.** Use the Artificial Analysis MCP (`https://mcp.artificialanalysis.ai/mcp`) or REST API to snapshot pricing/intelligence into ADR 0001 | Open-weight rankings and prices move weekly; hardcoding model names anywhere in the codebase guarantees a stale ADR. Snapshot the numbers so the decision stays reproducible |
+
+| D25 | **Self-verification via cross-checkers (D25).** Frontier models, queried independently, judge whether a cited passage supports a claim — `supported` / `contradicted` / `insufficient`. Agreement across models raises confidence; disagreement flags the row for human review. Also used to cross-read *visual* pages (rotated-header tables) where the text layer fails | Directly answers "how do we sanity-check the agent's work". A verdict is a **second opinion, never a source of truth** — gold labels stay human (AGENTS.md rule 2). Verifier model ids are resolved at run time from Artificial Analysis (D24), never hardcoded. Every prompt/response logged to `runs/crosscheck/` with cost |
+| D26 | **Three-document handover protocol.** `docs/status.md` = resumption point (rewritten top, append-only log). `AGENTS.md` = unchanging rules. `docs/roadmap.md` = decisions + rationale | A new session must know *where we are* (status), *what is binding* (rules) and *why* (decisions) without re-deriving any of it. Findings docs hold the evidence, with page numbers and quotes |
+---
+
+## 4. Decisions: status
+
+### Still open
+
+| # | Question | Blocks |
+|---|---|---|
+| O3 | **Schema v0 field set** — v0.1.0 drafted at `docs/schema/v0.1/drhp.py`, reviewed against one issuer. Needs a financial-services and an OFS-heavy issuer before promotion to v1 | Everything downstream |
+| O22 | **Choice of ingestion VLM** — Docling vs Qwen2.5-VL vs olmOCR class, benchmarked on 10 table-heavy pages | P2 start |
+
+### Resolved → see §3
+
+| O | Decision | O | Decision |
+|---|---|---|---|
+| O1 | model size → D14 | O12 | kill criteria → D22 |
+| O2 | DRHP-only for v1 (t9) | O13 | text now, VLM variant only if v2 needs it (t10) |
+| O4 | pilot 5 docs, then commit (t10) | O14 | char offsets + page/bbox where available (t10) |
+| O5 | split → D15 | O15 | **trained reconciliation, option (c)** (t9) |
+| O6 | two teachers → D23/D24 | O16 | benchmark as artifact → D17 |
+| O7 | replay → D16 | O17 | tuned hybrid retrieval + reranking (t10) |
+| O8 | snapshot now (t9) | O18 | parsed text in release → D18 |
+| O9 | name → D21 (`munim-lm`) | O19 | cost targets → D19 |
+| O10 | ship PDFs + hashes + takedown (t9) | O20 | Argilla + validator → D20 |
+| O11 | **blog + arXiv workshop paper** (t10) | O21 | search for pre-annotated corpora at implementation start (t10) |
+
+**On O11:** committing to arXiv raises the bar. A workshop paper needs real baselines, ablations, related work, and reported IAA — roughly 3–4 weeks of writing on top of the blog. Budget it explicitly rather than discovering it in P7. Target a short workshop paper (8pp), not a main-conference submission.
+
+**On O17, "tuned" means concretely:** section-aware chunking rather than fixed windows; hybrid BM25 + dense retrieval; a reranker over top-k; the *same* extraction prompt and schema as the fine-tuned model; generous top-k. Anything less and the comparison is a strawman a reviewer will dismantle.
+
+---
+
+## 5. Phase plan & exit criteria
+
+### P0 — Planning (current)
+Exit: O1–O5 resolved; schema v0 draft reviewed; repo scaffold exists; this doc updated.
+
+### P1 — Corpus acquisition & snapshot
+- Crawl SEBI public-issues index, BSE/NSE IPO archives, issuer + lead-manager sites
+- Politely: rate-limit, cache, respect robots.txt (NSE has aggressive anti-bot)
+- Record per document: source URL, retrieval timestamp, SHA-256, page count, doc type, issuer, CIN, filing date
+- Model document identity as `(issuer, filing_date, doc_type, version)` — DRHP → addenda → revised DRHP → RHP → prospectus
+- Include withdrawn/lapsed filings (rare negative examples; DRHPs are otherwise survivorship-biased)
+- Target: ~2,000 DRHPs (~400–500M tokens), 5,000 annual reports (~650M tokens) for a later v2
+- Exit: manifest + hashes committed; local archive; no dead links; document count reported
+
+### P2 — Parsing & structuring (highest engineering risk)
+- PDF → text: PyMuPDF / pdfplumber / Docling; OCR path for pre-2010 scans
+- **Table structure recovery** — restated financials and use-of-proceeds tables are the highest-value targets and the hardest part
+- Chapter segmentation against the Schedule VI section order
+- Boilerplate detection and template clustering (see R1)
+- Near-duplicate detection (MinHash / LSH)
+- Exit: 20 hand-checked documents parse cleanly; table recovery accuracy measured, not assumed
+
+### P3 — Schema v1, gold set, baselines
+- Pydantic v1 schema + JSON-Schema export (for constrained decoding)
+- 100 gold documents with span-level annotations
+- IAA on a 20-doc overlap subset
+- Baseline table: (i) Qwen3 base zero-shot, (ii) base + RAG, (iii) frontier API + RAG, (iv) ours
+- Exit: **numbers exist for all four baselines before P4 begins**
+
+### P4 — Continuous pre-training
+- 1–3B tokens, replay mix per O7
+- Run: RunPod 8×H100/A100 for the headline run; Spark for experiments
+- Log loss curves, held-out domain perplexity, general-capability regression check
+- Exit: CPT beats base on held-out domain perplexity without general regression beyond threshold
+
+### P5 — SFT + constrained decoding
+- Teacher distillation → programmatic validation guards → filtered pairs
+- QLoRA/LoRA on 4090 for iteration; full FT on RunPod if it earns the spend
+- Outlines / XGrammar vocab-level enforcement so invalid JSON is physically impossible
+- Exit: 100% schema validity rate, field-level F1 reported per field
+
+### P6 — Evaluation & ablations
+- Metrics: schema validity, field-level F1, span IoU, hallucination rate, cross-chapter reconciliation pass rate, cost/doc, latency
+- Ablations: with/without CPT, with/without constrained decoding, model size
+- Exit: ablation table that justifies each component
+
+### P7 — Release
+- Model cards (2 tiers), dataset card, Space demo, blog series
+- Zenodo DOI for the exact artifact set
+- Exit: HF org populated, cards reviewed, reproducibility verified by re-running the pipeline from the manifest
+
+---
+
+## 6. Metrics we intend to report
+
+| Metric | Why |
+|---|---|
+| Schema validity rate | Should be 100% with constrained decoding; shows the guarantee is real |
+| Field-level F1 / exact match | The number that competes with frontier models |
+| Span IoU / provenance accuracy | Unique to us; proves the citations are real, not decorative |
+| Cross-chapter reconciliation pass rate | The genuinely novel metric — no comparable benchmark exists |
+| Hallucination rate (fields present in output, absent in source) | The one that finance reviewers will care about most |
+| ₹ cost per document vs frontier API | The commercial argument, and the honest one |
+| Latency / VRAM footprint | Justifies the deploy-locally claim |
+
+---
+
+## 7. Risk register
+
+| R | Risk | L | I | Mitigation |
+|---|---|---|---|---|
+| R1 | **"Beyond RAG" claim is unprovable at this scale.** CPT teaches register and vocabulary; SFT teaches the task. A 1–8B model will not beat frontier + RAG on raw extraction accuracy | High | High | Reframe the claim to cost, privacy, schema guarantees, and cross-chapter reconciliation. Never lead the blog with "no RAG" |
+| R2 | **Tables defeat the parser.** Restated financials are the highest-value target and the hardest extraction problem | High | High | Resolved by D12: VLM-based ingestion, not text-layer scraping. Still measure table accuracy explicitly at P2 — do not assume the VLM is right. Text-layer extraction kept only as a cross-check |
+| R3 | **Labelling is the calendar bottleneck**, not compute. 300–400 hours solo | High | High | Start P3 early and in parallel with P2; consider partial programmatic pre-fill + human verification rather than pure manual entry |
+| R4 | **Link rot / SEBI pruning.** A dead link breaks reproducibility permanently | Med | High | Snapshot in P1, hash everything, keep the archive durable. Do not defer |
+| R5 | **Template leakage.** ~60–70% of a DRHP is near-identical boilerplate across issuers. A random split leaks template style across train/test and inflates scores | High | Med | Template-cluster-aware split plus temporal split. Report the boilerplate-share figure in the blog — it is a genuinely interesting finding |
+| R6 | **Boilerplate dominates CPT.** Training on raw text spends most tokens re-learning the same paragraph 2,000 times | High | Med | Cluster and down-weight boilerplate before CPT. This is the single most under-planned technical issue |
+| R7 | **Catastrophic forgetting** during CPT | Med | Med | Replay mix (O7); before/after general benchmark |
+| R8 | **Scope creep** into annual reports / Q&A / chat before v1 ships | High | Med | O2 resolves scope to DRHP-only for v1 |
+| R9 | **Full-open release removes commercial upside.** `notes.pdf` identifies a buyer segment (boutique i-banks, VCs, equity research) | Certain | Med | Conscious choice per D8 — reputation and benchmark as the asset. Do not drift into half-open later |
+| R10 | **One-person project risk** — illness, motivation, context loss between sessions | Med | High | This doc plus `AGENTS.md` exist to preserve context. Keep decisions written down |
+
+---
+
+## 8. Legal & corpus notes (resolved, for reference)
+
+- **DRHPs are mandatory public disclosure.** SEBI ICDR 2018 Reg 26(1): draft offer document must be hosted on the websites of the issuer, SEBI, the stock exchanges, and the lead managers for ≥21 days. Reg 26(2): public announcement within 2 days.
+- **Annual reports** — SEBI LODR 2015: Reg 34(1) (PDF to exchanges by dispatch date), Reg 36 (dispatch ≥21 days pre-AGM), **Reg 46(2)** (host publicly on company website). Exchange disclosures under Reg 30. BRSR for the top 1,000 by market cap.
+- **Public ≠ public domain.** Prospectus text is copyrighted by the issuer (typically assigned to the merchant banker / counsel). Facts are not copyrightable, so annotations, schema and eval set are cleanly ours. Weights trained on the corpus are standard practice and low risk. Only raw-PDF redistribution is a live question (O10).
+- **DPDP Act 2023 s.3(c)(ii)(B)** excludes personal data made public by a person under a legal obligation to do so. DRHP promoter PAN/DIN/addresses fall inside that carve-out — no consent or notice obligation. Redact PAN/passport numbers anyway: fraud risk, and SEBI itself treats them as sensitive. Good practice, not legal cover.
+- **Sourcing rule (D4):** first-hand only. Rate-limit and cache. Do not touch aggregators.
+
+---
+
+## 9. Still to be planned (checklist)
+
+Data:
+- [ ] O8 snapshot timing
+- [ ] **Choose the ingestion VLM** (D12) — Docling vs Qwen2.5-VL vs olmOCR; benchmark all three on 10 table-heavy pages before committing
+- [ ] Boilerplate clustering approach (R6)
+- [ ] Table extraction accuracy measurement protocol (R2) — the VLM must be scored, not trusted
+- [ ] OCR threshold for older scans — possibly moot given D12
+- [ ] Storage/checksum conventions
+
+Schema:
+- [ ] O3 schema v0 field set
+- [ ] Provenance keypath convention (`field.sub[0].amount` vs JSON Pointer)
+- [ ] Unit normalisation: canonical ₹ crore as `Decimal`, `source_unit` preserved
+- [ ] Cross-chapter reconciliation rules — which fields must agree, and tolerance
+
+Labeling:
+- [ ] O4 gold set size, annotator, IAA subset
+- [ ] Annotation tool (Label Studio vs bespoke JSON review UI)
+- [ ] Guideline document for annotators
+
+Training:
+- [ ] O1 model sizes
+- [ ] O7 replay mix
+- [ ] Sequence packing, LR schedule, epoch count
+- [ ] Forgetting measurement protocol
+
+Evaluation:
+- [ ] Baseline harness (O6-adjacent)
+- [ ] Metric definitions and gold-span matching tolerance
+- [x] O5 split strategy → D15
+- [ ] O12 success / kill criteria
+
+Release & ops:
+- [ ] O9 naming, HF org, trademark check
+- [ ] O10 redistribution decision
+- [ ] O11 publication format
+- [ ] Card templates, licence files, Zenodo archiving
+- [ ] Takedown contact and policy wording
+
+---
+
+## 10. Kill criteria
+
+Written now, while optimistic. Revisit only to make them stricter.
+
+| K | Condition | Response |
+|---|---|---|
+| K1 | After P2, fewer than ~500 DRHPs parse with acceptable table fidelity | Narrow the schema to the three highest-value blocks (use of proceeds, risk factors, promoter/governance) and ship a smaller, sharper model |
+| K2 | Gold-set creation exceeds 2× the estimate (>600 hrs) | Cut to 50 documents and top-25 fields. A small rigorous benchmark beats a large sloppy one |
+| K3 | CPT shows no held-out domain perplexity gain, or general regression >5% | Ship SFT-only and **publish the finding**. "Is domain CPT worth it for extraction at 8B / 2B tokens?" is a genuinely interesting negative result |
+| K4 | After SFT, the model doesn't beat a tuned RAG + frontier baseline on field F1 | Reposition to *near-frontier quality at ~1/10th the cost, self-hosted, schema-guaranteed, reconciliation-capable*. Publish honest numbers. Do not overclaim |
+| K5 | The model can't beat **base + RAG** (the small-model baseline, not the frontier one) | CPT and SFT added nothing. Ship `munim-bench` + the dataset as the contribution and say so plainly |
+| K6 | P0–P3 (through baselines) not done in 4 months | Cut to DRHP-only with a 50-doc gold set and ship |
+| K7 | Any redistribution concern materialises (takedown, objection) | Switch to references-only corpus distribution and keep the weights |
+
+**Non-negotiable:** gold labels are human-produced. Never derive the gold set from teacher-model output — that makes evaluation circular and is the easiest way to invalidate the whole release.
+
+---
+
+## 11. Naming
+
+**`munim`** (मुनीम) — Hindi/Urdu, from Persian, for accountant or bookkeeper. Evocative, apt, and carries the right posture: the one who knows every transaction and every rule, without owning the business.
+
+**⚠️ Collision, flagged before commitment:**
+
+- **`themunim.com`** — "Munim: Billing, Accounting & GST Filing Software", 1 lakh+ Indian businesses, and their certifications page lists a **registered Trademark Certificate**.
+- **`munimca.com`** — "MunimCA — GST Billing, Accounting & CA Portal for Indian Businesses", English and Hindi.
+
+So this is not a hypothetical. Two active Indian accounting-software products hold the name in *exactly* the adjacent domain, and one holds a trademark. `munim` is also a common word, which weakens its distinctiveness as a mark.
+
+**Recommendation:** keep `munim` as the model family name used descriptively ("munim-8b"), but register the HF org under a distinguishable handle — `munim-lm` or as a repo under an unrelated org — and never present it as a brand or logo. Check HF org availability and do a quick Indian TM search in classes 9/42 before the first public commit. If the holder objects, renaming before release is cheap; after release it is a migration.
+
+---
+
+## 12. Change log
+
+- **t12** — **Schema v0.1.0 written** (`docs/schema/v0.1/drhp.py`), applying all six changes from the document walkthrough: `placeholders` and `caveats` as parallel channels, `UseOfProceedsItem` split into project cost / deployed / from-proceeds / from-other-sources, `severity`+`subcategory` removed, pre-issue `ShareholdingLine.shares` restored, `CheckId` split into numeric/assertional/structural with `CHECK_SPEC` computability metadata. Also added `Money.source_repr` (sign-loss detection), `Qualifier` (ceilings vs point values), `SellingShareholder`, `Offer.offer_type`, `GapReason.NIL_IN_CATEGORY`. 13 checks, 2 marked PROSPECTUS_ONLY. 27KB JSON Schema — still inside constrained-decoding budget. Contract locked by `tests/test_schema.py` (18 tests passing). `docs/schema/README.md` adds versioning rules. **P3 schema work is not done:** v1 needs a financial-services issuer and an OFS-heavy issuer.
+- **t11** — **Schema v0 validated against a real document** (JSW Cement RHP, 774pp). Findings recorded in `docs/schema/v0/FINDINGS-jsw-cement.md`. Project scaffolded (`AGENTS.md`, `README.md`, package layout, polite fetcher, hash-pinned manifest, verify script, 7 passing tests). Four schema changes required before v1: **(a) `[●]` placeholder state** — an RHP is filed pre-pricing, so Net Proceeds, price band, share counts and GCP are all deliberately blank; today the schema would fabricate a number or log a false gap. **(b) `UseOfProceedsItem` conflates project cost with proceeds allocated** (₹26,972m project funded by ₹8,000m proceeds + ₹6,569m loan). **(c) drop `severity` and `subcategory`** — the document explicitly disclaims quantification and has only 3 ICDR groupings; both fields were invented. **(d) checks need RHP-vs-Prospectus computability metadata** — R1/R2 are dead on every RHP. Also discovered a genuinely new check class: **placeholder bound satisfiability** (GCP ≤ 25% of gross proceeds is provable without any placeholder value). **Document length was underestimated 2.2×: ~545k tokens, not 150–250k** — chunking argument strengthened.
+- **t10** — All 14 decision-list items answered; **P0 closed**. Name confirmed as `munim` under HF org `munim-lm` (D21). Publication set to blog + arXiv workshop paper (O11), with a realistic 3–4 week writing budget flagged. O17 "tuned RAG" defined concretely (section-aware chunking, hybrid BM25+dense, reranker, shared prompt/schema, generous top-k). O13 text-only for v1, O14 char offsets + bbox where available, O21 corpus search at implementation start, O4 pilot-5-first. §4 restructured into open/resolved. Schema v0 drafted at `docs/schema/v0/drhp.py`.
+- **t9** — User confirmed items 1–6 of the decision list: O15 → **(c)** trained reconciliation; O2 DRHP-only; O3 draft approved; O8 snapshot approved; O10 ship-PDFs agreed; O6 → D23 (two-teacher) + D24 (AA-driven selection, MCP available at `mcp.artificialanalysis.ai/mcp`). Items 7–14 still awaiting reply. **Revised teacher budget**: `notes.pdf`'s $150–300 holds only with prompt caching; uncached is ~$405 before retries.
+- **t8** — Resolved O5/O7/O16/O18/O19/O20 on delegated authority (D15–D20). Name fixed as `munim` (D21), trademark caveat recorded in `§11`. Added kill criteria (D22, `§10`). O4 deferred to implementation alongside new O21 (search for pre-annotated corpora). **Corrected an earlier error**: D18 previously claimed parsed text "sidesteps" copyright — it does not; it is a derivative of the same work.
+- **t7** — Single 8B@BF16 tier confirmed; edge and consumer-GPU dropped (D13), 1.7B release tier dropped (D14), O1 closed. Opened O15–O20. **Flagged O15 as an internal contradiction**: cross-chapter reconciliation was named the differentiator, but a 600-page / 150–250k-token document cannot fit an 8B model's 32k context, so reconciliation must become an explicitly trained task or the claim must be dropped.
+- **t6** — Added D12 (vision at ingestion, text at training) and D13 (two tiers / three deployment stories). Revised R2 from "open risk" to "mitigated by D12, but must be measured". Opened O13 (VLM base as v2) and O14 (provenance unit for the vision path). Noted that 8GB is an inference budget, not a training one.
+- **t5** — Created. Locked D1–D11 from planning discussion. Opened O1–O12. Added risk register (R1–R10) and the unresolved checklist. Noted that no repo scaffold exists on disk yet.

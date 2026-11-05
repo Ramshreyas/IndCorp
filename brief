@@ -1,0 +1,32 @@
+Project Vision: Domain-Expert Model for Indian Corporate Filings (DRHPs & Annual Reports)
+Core Objective
+
+Build a specialized, domain-adapted language model for Indian corporate disclosures (IPO Draft Red Herring Prospectuses - DRHPs, Annual Reports, and stock exchange disclosures). The model will move beyond simple RAG retrieval to develop native parametric understanding of Indian regulatory syntax, accounting standards (Ind AS), governance structures, and risk taxonomies.
+
+Key Differentiation
+
+• Beyond RAG: Instead of vector-chunking text and hoping an off-the-shelf model interprets fragmented context, this project focuses on Continuous Pre-Training (CPT) and Supervised Fine-Tuning (SFT) to instill deep domain intuition.
+
+• Target Corpus (India Focus): Leveraging massive, English-language Indian regulatory filings. This avoids the multi-lingual fragmentation of Europe while avoiding the hyper-crowded competition of the U.S. SEC market.
+
+• Complex Data Transformation: Capable of ingesting dense prose (risk factors, promoter histories, use of proceeds, related-party disclosures) and mapping them cleanly into rigorous, multi-level JSON/Pydantic schemas.
+
+Technical Roadmap
+
+1. Corpus Curation & Preprocessing:
+
+  • Aggregate multi-year archives of Indian DRHPs and Annual Reports.
+
+  • Strip boilerplate, clean layout artifacts, and structure into logical document chunks.
+
+2. Continuous Pre-Training (CPT):
+
+  • Adapt an open-weights base model via causal language modeling on the Indian corporate text corpus to internalize regulatory terminology and narrative distributions.
+
+3. Supervised Fine-Tuning (SFT) & Schema Alignment:
+
+  • Construct high-quality instruction-following pairs using teacher distillation (frontier models + programmatic validation guards) mapping raw filing excerpts to structured JSON schemas.
+
+4. Evaluation & Local Deployment:
+
+  • Benchmark performance against baseline models on schema compliance, extraction accuracy, and cross-document reasoning. Deploy locally for low-latency, privacy-safe execution.

@@ -1,0 +1,18 @@
+# Never commit corpora, credentials, or derived artefacts. See AGENTS.md rule 6.
+data/
+runs/
+*.pdf
+*.zip
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+*.sqlite
+*.jsonl.gz
+
+# Kept, intentionally:
+#   docs/schema/**  — the contract is source, not data
+#   hf/**           — cards are source; publishing is a build step
