@@ -5,6 +5,7 @@ runs/
 *.zip
 .env
 .venv/
+.venv-olmocr/
 __pycache__/
 *.py[cod]
 .pytest_cache/

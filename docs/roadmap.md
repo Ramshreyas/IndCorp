@@ -24,7 +24,7 @@ from `brief` should not lead, because it is not provable at this scale (see `§7
 |---|---|---|---|
 | P0 | Planning & decisions | **complete** | All 14 listed decisions resolved (t10). Open items moved to `§4` |
 | P1 | Corpus acquisition & snapshot | 0% | **Approved to start** (O8). Time-sensitive (`§7 R4`) |
-| P2 | Parsing & structuring | 0% | Highest engineering risk (`§7 R2`) |
+| P2 | Parsing & structuring | **in progress** | Ingestion tool chosen (D27: Docling primary). Highest engineering risk (`§7 R2`) |
 | P3 | Schema v1 + gold set + baselines | **in progress** | Schema v0.3.0 drafted (`docs/schema/v0.3/drhp.py`), 26 contract tests; D25 cross-check harness built and run. Long pole in calendar time (`§7 R3`) |
 | P4 | Continuous pre-training | 0% | Blocked on P2 |
 | P5 | SFT + constrained decoding | 0% | Blocked on P3 |
@@ -66,6 +66,7 @@ Repo is scaffolded — schema v0.3.0, ingest scripts, cross-check harness, 26 te
 
 | D25 | **Self-verification via cross-checkers (D25).** Frontier models, queried independently, judge whether a cited passage supports a claim — `supported` / `contradicted` / `insufficient`. Agreement across models raises confidence; disagreement flags the row for human review. Also used to cross-read *visual* pages (rotated-header tables) where the text layer fails | Directly answers "how do we sanity-check the agent's work". A verdict is a **second opinion, never a source of truth** — gold labels stay human (AGENTS.md rule 2). Verifier model ids are resolved at run time from Artificial Analysis (D24), never hardcoded. Every prompt/response logged to `runs/crosscheck/` with cost |
 | D26 | **Three-document handover protocol.** `docs/status.md` = resumption point (rewritten top, append-only log). `AGENTS.md` = unchanging rules. `docs/roadmap.md` = decisions + rationale | A new session must know *where we are* (status), *what is binding* (rules) and *why* (decisions) without re-deriving any of it. Findings docs hold the evidence, with page numbers and quotes |
+| D27 | **Ingestion: Docling primary, VLM fallback (O22).** P2 parses born-digital PDFs with Docling; a vision-OCR fallback (D12's Qwen/olmOCR class) is reserved for pages whose text layer is absent or corrupted | Benchmarked 2026-11-20 on 10 table-heavy pages (`docs/p2/FINDINGS-vlm-bench-2026-11-20.md`). Docling matched Qwen2.5-VL-72B on numeric fidelity (0 hallucinated digits each) and beat olmOCR-2-7B (6 spurious + 1 empty page). Free, CPU-only, markdown output → D19. The OCR fallback path itself is **not yet benchmarked** (no scanned docs in the sample set) |
 ---
 
 ## 4. Decisions: status
@@ -74,8 +75,7 @@ Repo is scaffolded — schema v0.3.0, ingest scripts, cross-check harness, 26 te
 
 | # | Question | Blocks |
 |---|---|---|
-| O3 | **Schema v0 field set** — v0.1.0 drafted at `docs/schema/v0.1/drhp.py`, reviewed against one issuer. Needs a financial-services and an OFS-heavy issuer before promotion to v1 | Everything downstream |
-| O22 | **Choice of ingestion VLM** — Docling vs Qwen2.5-VL vs olmOCR class, benchmarked on 10 table-heavy pages | P2 start |
+| O3 | **Schema v0 field set** — v0.3.0 drafted at `docs/schema/v0.3/drhp.py`, reviewed against three issuers. Needs a financial-services and an OFS-heavy issuer before promotion to v1 | Everything downstream |
 
 ### Resolved → see §3
 
@@ -91,6 +91,7 @@ Repo is scaffolded — schema v0.3.0, ingest scripts, cross-check harness, 26 te
 | O9 | name → D21 (`munim-lm`) | O19 | cost targets → D19 |
 | O10 | ship PDFs + hashes + takedown (t9) | O20 | Argilla + validator → D20 |
 | O11 | **blog + arXiv workshop paper** (t10) | O21 | search for pre-annotated corpora at implementation start (t10) |
+|  |  | **O22** | **ingestion VLM → D27 (Docling primary, VLM fallback)** |
 
 **On O11:** committing to arXiv raises the bar. A workshop paper needs real baselines, ablations, related work, and reported IAA — roughly 3–4 weeks of writing on top of the blog. Budget it explicitly rather than discovering it in P7. Target a short workshop paper (8pp), not a main-conference submission.
 
@@ -269,6 +270,7 @@ So this is not a hypothetical. Two active Indian accounting-software products ho
 
 ## 12. Change log
 
+- **2026-11-20 (session 3)** — **O22 resolved → D27: Docling primary, VLM fallback.** Benchmarked Docling / Qwen2.5-VL-72B / olmOCR-2-7B on 10 table-heavy RHP pages (incl. the rotated-header table at JSW p350): `scripts/05_vlm_bench.py` + `scripts/06_vlm_eval.py`, findings in `docs/p2/FINDINGS-vlm-bench-2026-11-20.md`. Docling and Qwen tied at **0 hallucinated digits**; olmOCR emitted 6 numbers absent from the text layer and returned **empty output on the widest table** (JSW p441). Docling chosen as the free, CPU-only, markdown-emitting primary parser; VLM path retained only as an OCR fallback (not yet benchmarked — no scanned docs in the sample set).
 - **2026-11-19 (session 2)** — **Schema v0.2.0 and v0.3.0 written; cross-check harness built and run.** v0.2 applies the six FINDINGS-batch2 corrections (RiskCategory enum removed for verbatim `group_heading`; three checks demoted ALWAYS→CONDITIONAL; `UseOfProceeds.proceeds_received` + nullable money + `GapReason.NOT_APPLICABLE_TO_OFFER`; `SellingShareholder` gains `promoter_group`; `BlankToken` enum; `ShareholdingLine.shares` note). v0.3 adds `Offer` share-count fields (fresh/OFS/total) for C3's counts-vs-amounts reversal. `scripts/04_crosscheck.py` (D25) built on HF Inference Providers; the 14-row claims ledger cross-checked **8/8 unanimous supported, 0 contradicted**. 26 contract tests. Phase table above and `docs/status.md` are current.
 - **t12** — **Schema v0.1.0 written** (`docs/schema/v0.1/drhp.py`), applying all six changes from the document walkthrough: `placeholders` and `caveats` as parallel channels, `UseOfProceedsItem` split into project cost / deployed / from-proceeds / from-other-sources, `severity`+`subcategory` removed, pre-issue `ShareholdingLine.shares` restored, `CheckId` split into numeric/assertional/structural with `CHECK_SPEC` computability metadata. Also added `Money.source_repr` (sign-loss detection), `Qualifier` (ceilings vs point values), `SellingShareholder`, `Offer.offer_type`, `GapReason.NIL_IN_CATEGORY`. 13 checks, 2 marked PROSPECTUS_ONLY. 27KB JSON Schema — still inside constrained-decoding budget. Contract locked by `tests/test_schema.py` (18 tests passing). `docs/schema/README.md` adds versioning rules. **P3 schema work is not done:** v1 needs a financial-services issuer and an OFS-heavy issuer.
 - **t11** — **Schema v0 validated against a real document** (JSW Cement RHP, 774pp). Findings recorded in `docs/schema/v0/FINDINGS-jsw-cement.md`. Project scaffolded (`AGENTS.md`, `README.md`, package layout, polite fetcher, hash-pinned manifest, verify script, 7 passing tests). Four schema changes required before v1: **(a) `[●]` placeholder state** — an RHP is filed pre-pricing, so Net Proceeds, price band, share counts and GCP are all deliberately blank; today the schema would fabricate a number or log a false gap. **(b) `UseOfProceedsItem` conflates project cost with proceeds allocated** (₹26,972m project funded by ₹8,000m proceeds + ₹6,569m loan). **(c) drop `severity` and `subcategory`** — the document explicitly disclaims quantification and has only 3 ICDR groupings; both fields were invented. **(d) checks need RHP-vs-Prospectus computability metadata** — R1/R2 are dead on every RHP. Also discovered a genuinely new check class: **placeholder bound satisfiability** (GCP ≤ 25% of gross proceeds is provable without any placeholder value). **Document length was underestimated 2.2×: ~545k tokens, not 150–250k** — chunking argument strengthened.

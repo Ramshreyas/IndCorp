@@ -1,9 +1,9 @@
 # Status — read this first
 
-Last updated: **2026-11-19**, end of session 2.
+Last updated: **2026-11-20**, end of session 3.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
-*why* (decisions D1–D24), this file holds *where we are and what is next*.
+*why* (decisions D1–D27), this file holds *where we are and what is next*.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3–§4 → the findings notes.
 Reading only this file risks repeating settled decisions; reading only the roadmap risks
@@ -20,16 +20,16 @@ redoing finished work.
 
 # Where we are
 
-**P0 complete. P1 scaffolded. P3 schema at v0.3.0 — share-count fields added to `Offer`, still not v1.**
+**P0 done. P1 scaffolded. P2 unblocked — ingestion VLM chosen (D27: Docling primary, VLM fallback). P3 schema still v0.3.0, not v1.**
 
 Everything is planning and scaffolding — no model training has started, and nothing has
 been published. There is no corpus yet, only three sample documents.
 
 | Phase | State |
 |---|---|
-| P0 Planning | **done** — D1–D24 |
+| P0 Planning | **done** — D1–D27 |
 | P1 Corpus snapshot | **scaffolded, not run.** `fetch.py` + `manifest.py` + `verify.py` work; source adapters are deliberate stubs awaiting live verification |
-| P2 Parsing | not started. Ingestion VLM not chosen (O22) |
+| P2 Parsing | **unblocked.** Ingestion tool chosen (D27). Parser not yet built |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Still not v1 — convergence criterion not met |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -38,7 +38,7 @@ been published. There is no corpus yet, only three sample documents.
 
 ```
 docs/status.md                          <- you are here
-docs/roadmap.md                         D1–D24, open items, risks, kill criteria
+docs/roadmap.md                         D1–D27, open items, risks, kill criteria
 docs/schema/README.md                   versioning rules
 docs/schema/v0/drhp.py                  superseded draft + the 6 REVIEW questions
 docs/schema/v0/FINDINGS-jsw-cement.md   W1–W11 decisions, page-by-page walkthrough
@@ -50,25 +50,28 @@ docs/schema/v0.3/drhp.py                current contract (v0.3.0), 13 checks
 docs/schema/v0.3/FINDINGS-v03.md        Offer share-count fields, deferred share check
 docs/schema/claims.jsonl                machine-readable claims ledger (14 rows)
 docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 contradicted
+docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
 src/indcorp/ingest/{fetch,manifest,sources}.py
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
+scripts/{05_vlm_bench,06_vlm_eval}.py   VLM benchmark runner + evaluator (O22)
+runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
 tests/                                  26 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
-1. **Pick the ingestion VLM** (O22) — benchmark Docling / Qwen2.5-VL / olmOCR on 10
-   table-heavy pages, including the rotated-header table at `JSW_Cement_RHP.pdf` p350.
-2. **Only then** start P1 for real (adapters → manifest → snapshot).
+1. **Start P1 for real** — verify the source adapters against live SEBI/BSE/NSE page
+   shapes, then manifest → snapshot. O22 (the thing blocking P1) is now resolved.
+2. Before the OCR fallback is built, benchmark a **local** Qwen-VL / olmOCR on a few
+   *scanned* pages — the D27 fallback path is untested (no scanned docs in the sample
+   set; see `docs/p2/FINDINGS-vlm-bench-2026-11-20.md` limitations).
 
 ## Needs the human
 
-- `HF_TOKEN` in `.env` (one token is enough; needs the "Inference Providers"
-  permission). Closed-model keys (Anthropic/OpenAI/Google) are optional and only
-  matter at P5, not for cross-checking.
 - Decision on how many documents the P2 parse must clear before the schema can be
   called v1 — currently "20 documents" per roadmap P2, which is my number, not yours.
+  (`HF_TOKEN` is now confirmed working — cross-check and the VLM benchmark both ran.)
 
 ## Do not treat as settled
 
@@ -78,10 +81,51 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 - Nothing is v1. `SCHEMA_VERSION = "0.3.0"` and it means it. The promotion bar is
   convergence: a new, unread, stratified document must force zero schema changes.
 - `docs/roadmap.md` §2 token estimate (~545k/document) comes from three documents.
+- **The D27 "Docling is enough" claim is born-digital-only** (n=10, all three sample
+  docs are born-digital). The OCR fallback path was not benchmarked — no scanned pages
+  in the sample set. P1 must record born-digital-vs-scanned before this generalises.
 
 ---
 
 # Session log (newest first)
+
+## Session 3 — 2026-11-20
+
+**Goal:** resolve O22 — pick the ingestion VLM by benchmarking Docling / Qwen2.5-VL /
+olmOCR on 10 table-heavy RHP pages.
+
+**Done**
+- Committed session 2's uncommitted work (`0580616`).
+- Built `scripts/05_vlm_bench.py` (runner) + `scripts/06_vlm_eval.py` (evaluator);
+  rendered 10 stratified table-heavy pages (manifest in `runs/2026-11-20-vlm-bench/`),
+  including the rotated-header table at `JSW_Cement_RHP.pdf` p350.
+- Ran all three tools. **Docling** (local) and **Qwen2.5-VL-72B** (HF Inference
+  Providers) tied at **0 hallucinated digits** across all 10 pages and both recovered
+  the rotated-header table. **olmOCR-2-7B** (local vLLM) emitted 6 numbers absent from
+  the text layer (incl. financial values `0.58` on Laxmi p325 and `0.92` on Studds
+  p269) and returned **empty output** on the widest table (JSW p441).
+- **O22 → D27: Docling primary for born-digital PDFs; VLM fallback only for OCR.**
+  Recorded in `docs/p2/FINDINGS-vlm-bench-2026-11-20.md`; roadmap phase table, D27,
+  resolved-table and §12 changelog updated.
+
+**Got wrong / flagged (the error pattern to inherit)**
+1. `uv pip install docling` silently downgraded `typer` 0.29.2 → 0.27.3 (docling-core
+   pins `<0.28`) in the live `.venv` only — `uv.lock` is unchanged. The existing
+   scripts still work (both use `Annotated` + `Argument`/`Option`), but when docling is
+   promoted to a real P2 dependency the typer conflict must be resolved (lock still
+   pins 0.29.2).
+2. The first `--spurious` count for olmOCR was inflated by `colspan="3"`/`rowspan="2"`
+   HTML attributes matching the number regex. Fixed by stripping `<...>` tags before
+   counting. Lesson: HTML output needs tag-stripping before any text metric.
+3. olmOCR's `olmocr.pipeline` auto-launched vLLM failed silently (polled "wait for
+   vllm server" forever, no child process, empty GPU). Worked around by serving vLLM
+   manually and passing `--server`. The internal-server path is unreliable — prefer
+   explicit `--server`.
+
+**Open / next**
+- Start P1 for real (adapters → manifest → snapshot).
+- The D27 OCR-fallback path is **untested** — needs scanned pages to benchmark a local
+  Qwen-VL/olmOCR before the fallback is built.
 
 ## Session 2 — 2026-11-19
 
