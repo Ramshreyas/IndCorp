@@ -1,4 +1,4 @@
-.PHONY: setup lint fmt test snapshot probe clean check
+.PHONY: setup lint fmt test snapshot probe crosscheck crosscheck-dry models clean check
 
 setup:
 	uv sync --extra dev
@@ -26,6 +26,18 @@ snapshot:
 probe:
 	@test -n "$(DOC)" || (echo "usage: make probe DOC=data/samples/<file>.pdf"; exit 1)
 	uv run python scripts/03_probe.py $(DOC)
+
+# Cross-check the claims ledger with independent HF Inference Provider models (D25).
+crosscheck:
+	uv run python scripts/04_crosscheck.py docs/schema/claims.jsonl
+
+# Print the prompts only — no API calls, no token needed.
+crosscheck-dry:
+	uv run python scripts/04_crosscheck.py docs/schema/claims.jsonl --dry-run
+
+# Enumerate what HF Inference Providers serves, so model choice is data-driven (D24).
+models:
+	uv run python scripts/04_crosscheck.py --list-models
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__
