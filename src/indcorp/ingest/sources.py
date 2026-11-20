@@ -35,11 +35,20 @@ and any other aggregator.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import re
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from typing import ClassVar
+
+import httpx
 
 from .manifest import DocType, SourceSite
+
+USER_AGENT = (
+    "munim-research-bot/0.1 (open research corpus of Indian corporate filings; "
+    "contact via the repository's takedown policy)"
+)
 
 
 @dataclass(frozen=True)
@@ -54,56 +63,270 @@ class Candidate:
     listing_label: str = ""
 
 
+@dataclass(frozen=True)
+class ListingEntry:
+    """One row of a source listing, before the PDF URL is fully resolved.
+
+    `detail_url` is the HTML page that holds the real PDF link (when the listing
+    does not carry it directly); `pdf_url` is the direct PDF link when the listing
+    itself exposes one (SEBI embeds abridged-prospectus PDFs in the row).
+    """
+
+    issuer_name: str
+    title: str
+    filing_date: date | None
+    detail_url: str
+    pdf_url: str = ""
+    doc_type: DocType = DocType.UNKNOWN
+
+
 class SourceAdapter:
     site: SourceSite
     index_url: str
 
-    def discover(self, page: int = 1) -> Iterator[Candidate]:
+    def discover(self, *, max_entries: int | None = None) -> Iterator[Candidate]:
         raise NotImplementedError
 
-    def parse_listing(self, payload: str) -> list[Candidate]:
+    def parse_listing(self, payload: str) -> list[ListingEntry]:
         raise NotImplementedError
+
+    #: Set True on a concrete adapter once it is verified against the live site.
+    implemented: ClassVar[bool] = False
 
 
 class SEBIAdapter(SourceAdapter):
+    """SEBI public-issues filings.
+
+    Verified live 2026-11-20. Shape (all under www.sebi.gov.in):
+
+    1. Index  `filings/public-issues.html` links to four sub-listings by `smid`:
+       10 = Draft Offer Documents (DRHP + addenda + abridged), 11 = RHP filed
+       with ROC, 12 = Final Offer Documents, 78 = Other.
+    2. Listing  `sebiweb/ajax/home/getnewslistinfo.jsp` (POST) returns an HTML
+       fragment: a Date/Title table paginated 25/page via `doDirect` (0-indexed
+       page) and `nextValue`. The initial GET
+       `sebiweb/home/HomeAction.do?doListing=yes&sid=3&ssid=15&smid=<n>` returns
+       the same table for page 0.
+    3. Detail  each row links to `filings/public-issues/<mon-yyyy>/<slug>_<id>.html`,
+       which embeds the real PDF in an iframe:
+       `<iframe src='../../../web/?file=<absolute .pdf URL>'>`.
+       Some rows ALSO carry a direct abridged-prospectus PDF link in the title cell.
+
+    The Struts token / form POST on HomeAction.do is for the site's own JS pager;
+    the AJAX endpoint above does not need it.
+    """
+
     site = SourceSite.SEBI
     index_url = "https://www.sebi.gov.in/filings/public-issues.html"
+    implemented = True
+    listing_ajax_url = "https://www.sebi.gov.in/sebiweb/ajax/home/getnewslistinfo.jsp"
+    listing_page_url = "https://www.sebi.gov.in/sebiweb/home/HomeAction.do"
 
-    def discover(self, page: int = 1) -> Iterator[Candidate]:
-        raise NotImplementedError(
-            "P1 TODO: confirm the SEBI listing pagination + anchor shape by fetching "
-            "index_url once, then implement parse_listing against a saved fixture."
+    # smid -> (DocType, sText, ssText, smText) — display labels the AJAX endpoint echoes.
+    SUB_LISTS: ClassVar[dict[int, tuple[DocType, str, str, str]]] = {
+        10: (DocType.DRHP, "Filings", "Public Issues", "Draft Offer Documents filed with SEBI"),
+        11: (DocType.RHP, "Filings", "Public Issues", "Red Herring Documents filed with ROC"),
+        12: (DocType.PROSPECTUS, "Filings", "Public Issues", "Final Offer Documents filed with ROC"),
+        78: (DocType.UNKNOWN, "Filings", "Public Issues", "Other Documents"),
+    }
+
+    # -- pure parsers -----------------------------------------------------
+
+    def parse_listing(self, payload: str) -> list[ListingEntry]:
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(payload, "html.parser")
+        table = None
+        for t in soup.find_all("table"):
+            headers = [c.get_text(" ", strip=True).lower() for c in t.find_all("th")]
+            if "date" in headers and "title" in headers:
+                table = t
+                break
+        if table is None:
+            return []
+
+        entries: list[ListingEntry] = []
+        for tr in table.find_all("tr"):
+            tds = tr.find_all("td")
+            if len(tds) < 2:
+                continue
+            date_s = tds[0].get_text(" ", strip=True)
+            title_td = tds[1]
+            a = title_td.find("a", href=True)
+            detail_url = a["href"] if a and a["href"].endswith(".html") else ""
+            full_text = a.get_text(" ", strip=True) if a else title_td.get_text(" ", strip=True)
+            title = _split_title(full_text)
+            pdf_url = _extract_pdf_href(full_text)
+            entries.append(
+                ListingEntry(
+                    issuer_name=_extract_issuer(title),
+                    title=title,
+                    filing_date=_parse_sebi_date(date_s),
+                    detail_url=detail_url,
+                    pdf_url=pdf_url,
+                    doc_type=_infer_doc_type(title),
+                )
+            )
+        return entries
+
+    def parse_detail(self, payload: str) -> str:
+        """Pull the absolute PDF URL out of a SEBI detail page's iframe."""
+        m = re.search(r"file=(https?://[^'\">]+?\.pdf)", payload, re.I)
+        return m.group(1) if m else ""
+
+    # -- discovery --------------------------------------------------------
+
+    def discover(
+        self,
+        *,
+        max_entries: int | None = None,
+        smids: Sequence[int] = (10,),
+        delay_s: float = 1.0,
+    ) -> Iterator[Candidate]:
+        """Yield Candidates from the SEBI sub-listings, oldest-first within a page.
+
+        Lazily pages through each sub-listing (25/page) and, when the listing row
+        does not carry a direct PDF link, fetches the detail page to resolve it.
+        Every listing row may produce two candidates: the main filing and, when
+        present, the embedded abridged-prospectus PDF.
+        """
+        yielded = 0
+        with httpx.Client(
+            headers={"User-Agent": USER_AGENT, "X-Requested-With": "XMLHttpRequest"},
+            timeout=60.0,
+            follow_redirects=True,
+        ) as client:
+            for smid in smids:
+                base_dt, s_text, ss_text, sm_text = self.SUB_LISTS[smid]
+                page = 0
+                while True:
+                    payload = self._fetch_listing_page(client, smid, page, s_text, ss_text, sm_text)
+                    entries = self.parse_listing(payload)
+                    if not entries:
+                        break
+                    for entry in entries:
+                        for cand in self._entry_candidates(entry, base_dt, client, delay_s):
+                            yield cand
+                            yielded += 1
+                            if max_entries is not None and yielded >= max_entries:
+                                return
+                    page += 1
+
+    def _fetch_listing_page(
+        self, client: httpx.Client, smid: int, page: int, s_text: str, ss_text: str, sm_text: str
+    ) -> str:
+
+        data = {
+            "nextValue": str(page + 1),
+            "next": "n",
+            "search": "",
+            "fromDate": "",
+            "toDate": "",
+            "fromYear": "",
+            "toYear": "",
+            "deptId": "",
+            "sid": "3",
+            "ssid": "15",
+            "smid": str(smid),
+            "ssidhidden": "15",
+            "intmid": "-1",
+            "sText": s_text,
+            "ssText": ss_text,
+            "smText": sm_text,
+            "doDirect": str(page),
+        }
+        # Same AJAX endpoint for every page. Referer is required — SEBI's WAF
+        # returns 530 without it. The plain GET render omits the embedded
+        # abridged-prospectus links, so POSTing is more uniform and informative.
+        resp = client.post(
+            self.listing_ajax_url,
+            data=data,
+            headers={"Referer": f"{self.listing_page_url}?doListing=yes&sid=3&ssid=15&smid={smid}"},
         )
+        resp.raise_for_status()
+        return resp.text
 
-    def parse_listing(self, payload: str) -> list[Candidate]:
-        raise NotImplementedError("P1 TODO — depends on the saved fixture above.")
+    def _entry_candidates(
+        self, entry: ListingEntry, base_dt: DocType, client: httpx.Client, delay_s: float
+    ) -> list[Candidate]:
+        import time
+
+        out: list[Candidate] = []
+        dt = entry.doc_type if entry.doc_type != DocType.UNKNOWN else base_dt
+
+        # Main filing. The listing's embedded PDF (when present) is the *abridged*
+        # prospectus companion, so the main filing always resolves via the detail
+        # page; fall back to the embedded link only if there is no detail page.
+        main_url = ""
+        if entry.detail_url:
+            time.sleep(delay_s)
+            main_url = self.parse_detail(client.get(entry.detail_url).text)
+        elif entry.pdf_url:
+            main_url = entry.pdf_url
+        if main_url:
+            out.append(
+                Candidate(
+                    url=main_url,
+                    issuer_name=entry.issuer_name,
+                    source_site=SourceSite.SEBI,
+                    doc_type=dt,
+                    filing_date=entry.filing_date,
+                    listing_label=entry.title,
+                )
+            )
+
+        # Embedded abridged-prospectus PDF is a second document (when present).
+        if entry.pdf_url and entry.detail_url:
+            out.append(
+                Candidate(
+                    url=entry.pdf_url,
+                    issuer_name=entry.issuer_name,
+                    source_site=SourceSite.SEBI,
+                    doc_type=DocType.ABRIDGED_PROSPECTUS,
+                    filing_date=entry.filing_date,
+                    listing_label=entry.title,
+                )
+            )
+        return out
 
 
 class BSEAdapter(SourceAdapter):
+    """BSE IPO/DRHP listing.
+
+    Recon 2026-11-20: BSE edge-blocks at Akamai — `403 Access Denied` on both
+    `www.bseindia.com/markets/PublicIssues/IPODRHP` and
+    `api.bseindia.com/BseIndiaAPI/api/DRHPPub/getDRHPList` even with a browser UA.
+    Not implementable until a legitimate route (or the edge's cookie/JS challenge)
+    is understood. SEBI is the first-priority source and is sufficient to start.
+    """
+
     site = SourceSite.BSE
     index_url = "https://www.bseindia.com/markets/PublicIssues/IPODRHP"
 
-    def discover(self, page: int = 1) -> Iterator[Candidate]:
-        raise NotImplementedError(
-            "P1 TODO: check for a JSON endpoint behind this page before parsing DOM."
-        )
+    def discover(self, *, max_entries: int | None = None) -> Iterator[Candidate]:
+        raise NotImplementedError("BSE edge-blocked (403) — see docstring.")
 
-    def parse_listing(self, payload: str) -> list[Candidate]:
-        raise NotImplementedError("P1 TODO")
+    def parse_listing(self, payload: str) -> list[ListingEntry]:
+        raise NotImplementedError("BSE edge-blocked (403) — see docstring.")
 
 
 class NSEAdapter(SourceAdapter):
+    """NSE public-issues section.
+
+    Recon 2026-11-20: the public-issues URL is not yet confirmed (guessed paths
+    404). NSE is documented as anti-bot heavy. Warm a session against the
+    homepage, keep delays >= 3s, and treat 403/429 as 'stop', never 'retry
+    harder'. Secondary to SEBI for the corpus.
+    """
+
     site = SourceSite.NSE
     index_url = "https://www.nseindia.com/"
 
-    def discover(self, page: int = 1) -> Iterator[Candidate]:
-        raise NotImplementedError(
-            "P1 TODO: NSE is anti-bot heavy. Warm a session against the homepage, "
-            "keep delays >= 3s, and treat 403/429 as 'stop', never as 'retry harder'."
-        )
+    def discover(self, *, max_entries: int | None = None) -> Iterator[Candidate]:
+        raise NotImplementedError("NSE URL not yet confirmed — see docstring.")
 
-    def parse_listing(self, payload: str) -> list[Candidate]:
-        raise NotImplementedError("P1 TODO")
+    def parse_listing(self, payload: str) -> list[ListingEntry]:
+        raise NotImplementedError("NSE URL not yet confirmed — see docstring.")
 
 
 ADAPTERS: dict[str, type[SourceAdapter]] = {
@@ -111,3 +334,62 @@ ADAPTERS: dict[str, type[SourceAdapter]] = {
     "bse": BSEAdapter,
     "nse": NSEAdapter,
 }
+
+
+# ---------------------------------------------------------------------------
+# Pure helpers (SEBI)
+# ---------------------------------------------------------------------------
+
+_SEBI_DATE = "%b %d, %Y"
+
+_DOC_MARKERS: list[tuple[str, DocType]] = [
+    ("addendum to", DocType.ADDENDUM),
+    ("udrhp", DocType.REVISED_DRHP),
+    ("drhp", DocType.DRHP),
+    ("abridged prospectus", DocType.ABRIDGED_PROSPECTUS),
+    ("notice to investors", DocType.UNKNOWN),
+]
+
+_PDF_HREF_RE = re.compile(r"href\s*=\s*['\"]?([^'\">\s]+\.pdf)", re.I)
+
+
+def _split_title(full_text: str) -> str:
+    """The listing cell glues the main title and an embedded link together with
+    literal `<br><a href=...>` text. Return just the main title."""
+    cut = len(full_text)
+    for marker in ("<br", "<a href=", "&lt;br"):
+        i = full_text.lower().find(marker)
+        if i >= 0:
+            cut = min(cut, i)
+    return full_text[:cut].strip()
+
+
+def _extract_pdf_href(text: str) -> str:
+    m = _PDF_HREF_RE.search(text)
+    return m.group(1) if m else ""
+
+
+def _parse_sebi_date(s: str) -> date | None:
+    try:
+        return datetime.strptime(s.strip(), _SEBI_DATE).date()
+    except ValueError:
+        return None
+
+
+def _infer_doc_type(title: str) -> DocType:
+    low = title.lower()
+    for marker, dt in _DOC_MARKERS:
+        if marker in low:
+            return dt
+    return DocType.UNKNOWN
+
+
+def _extract_issuer(title: str) -> str:
+    """Take the title up to the first doc-type marker, then strip separators."""
+    low = title.lower()
+    cut = len(title)
+    for marker, _ in _DOC_MARKERS:
+        i = low.find(marker)
+        if i >= 0:
+            cut = min(cut, i)
+    return re.sub(r"[\s_\-\u2013\u2014]+", " ", title[:cut]).strip(" -_\u2013\u2014").strip()

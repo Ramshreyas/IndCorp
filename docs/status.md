@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 scaffolded. P2 unblocked — ingestion VLM chosen (D27: Docling primary, VLM fallback). P3 schema still v0.3.0, not v1.**
+**P0 done. P1 in progress — SEBI adapter verified & implemented, end-to-end snapshot works. P2 unblocked (D27: Docling). P3 schema still v0.3.0, not v1.**
 
 Everything is planning and scaffolding — no model training has started, and nothing has
 been published. There is no corpus yet, only three sample documents.
@@ -28,7 +28,7 @@ been published. There is no corpus yet, only three sample documents.
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D27 |
-| P1 Corpus snapshot | **scaffolded, not run.** `fetch.py` + `manifest.py` + `verify.py` work; source adapters are deliberate stubs awaiting live verification |
+| P1 Corpus snapshot | **in progress.** SEBI adapter implemented (`parse_listing`/`parse_detail`/`discover`) + 7 tests; `01_snapshot.py fetch` works end-to-end. BSE edge-blocked (403), NSE URL pending. Full crawl not yet run |
 | P2 Parsing | **unblocked.** Ingestion tool chosen (D27). Parser not yet built |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Still not v1 — convergence criterion not met |
 | P3 Gold set / baselines | not started |
@@ -51,21 +51,25 @@ docs/schema/v0.3/FINDINGS-v03.md        Offer share-count fields, deferred share
 docs/schema/claims.jsonl                machine-readable claims ledger (14 rows)
 docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 contradicted
 docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
-src/indcorp/ingest/{fetch,manifest,sources}.py
+docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
+src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
+tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail)
+tests/test_sources.py                    7 parser tests
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval}.py   VLM benchmark runner + evaluator (O22)
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  26 passing
+tests/                                  33 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
-1. **Start P1 for real** — verify the source adapters against live SEBI/BSE/NSE page
-   shapes, then manifest → snapshot. O22 (the thing blocking P1) is now resolved.
-2. Before the OCR fallback is built, benchmark a **local** Qwen-VL / olmOCR on a few
-   *scanned* pages — the D27 fallback path is untested (no scanned docs in the sample
-   set; see `docs/p2/FINDINGS-vlm-bench-2026-11-20.md` limitations).
+1. **Run the SEBI snapshot** — `01_snapshot.py fetch --adapter sebi`, starting with a
+   small slice, then scale up. Add the date-range filter (`fromDate`/`toDate` in the
+   AJAX form) to reach historical (pre-2024) filings rather than paging from newest.
+2. **Fill `page_count`** in the manifest at snapshot time (PyMuPDF is already present).
+3. Later: BSE (edge-blocked, needs a route) and NSE (URL discovery), then the OCR
+   fallback benchmark on scanned pages (D27).
 
 ## Needs the human
 
@@ -88,6 +92,35 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 ---
 
 # Session log (newest first)
+
+## Session 3 (cont.) — 2026-11-20
+
+**Goal:** start P1 — verify the source adapters against the live sites.
+
+**Done**
+- Verified SEBI end-to-end: `public-issues.html` → 4 sub-listings (`smid` 10/11/12/78);
+  listing via POST `sebiweb/ajax/home/getnewslistinfo.jsp` (`doDirect` paging, 25/page,
+  2,290 records for DRHP); WAF needs a `Referer` (else 530); detail page embeds the
+  real PDF in an iframe; many rows also embed the abridged-prospectus PDF inline.
+- Implemented `SEBIAdapter.parse_listing/parse_detail/discover` (lazy, polite) +
+  `implemented` flag. Saved 5 fixtures under `tests/fixtures/sebi/`; 7 parser tests.
+- `01_snapshot.py` updated to lazy discovery; smoke-tested `fetch` (2 PDFs → manifest
+  → `02_verify` OK). `adapters` now reports sebi=ready, bse/nse=stub.
+- BSE recon: **403 Access Denied** (Akamai) on page and API, even with browser UA.
+  NSE: public-issues URL not yet confirmed (guessed paths 404). Recorded in
+  `docs/p1/FINDINGS-sources-2026-11-20.md`.
+
+**Got wrong / flagged**
+1. First SEBI POST attempt redirected to the homepage — the Struts `TOKEN` field is a
+   red herring; the AJAX endpoint ignores it. The real requirement was the `Referer`
+   header (WAF 530 without it).
+2. `_adapter_ready` first checked "is the method overridden", which marked BSE/NSE
+   ready even though they raise `NotImplementedError`. Fixed with an explicit
+   `implemented` class flag.
+
+**Open / next**
+- Run the real SEBI snapshot (small slice first, then date-range for pre-2024 filings).
+- Fill `page_count` in the manifest at snapshot time.
 
 ## Session 3 — 2026-11-20
 

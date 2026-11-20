@@ -21,24 +21,16 @@ from rich.table import Table
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from indcorp.ingest import DocumentRecord, DocType, Manifest, PoliteFetcher  # noqa: E402
-from indcorp.ingest.sources import ADAPTERS  # noqa: E402
+from indcorp.ingest import DocType, DocumentRecord, Manifest, PoliteFetcher
+from indcorp.ingest.sources import ADAPTERS
 
 app = typer.Typer(add_completion=False, help=__doc__)
 console = Console()
 
 
 def _adapter_ready(cls: type) -> bool:
-    """An adapter is 'ready' only if discover() yields something without raising."""
-    try:
-        next(iter(cls().discover()))
-        return True
-    except StopIteration:
-        return True
-    except NotImplementedError:
-        return False
-    except Exception:
-        return False
+    """An adapter is 'ready' once it is verified against the live site (no network)."""
+    return bool(getattr(cls, "implemented", False))
 
 
 @app.command()
@@ -65,13 +57,13 @@ def fetch(
     with PoliteFetcher(delay_s=delay) as fetcher:
         cls = ADAPTERS[adapter]
         try:
-            candidates = list(cls().discover())  # type: ignore[call-arg]
+            candidates = cls().discover(max_entries=limit)  # type: ignore[call-arg]
         except NotImplementedError as exc:
             console.print(f"[yellow]{adapter} adapter is a stub:[/yellow] {exc}")
             console.print("Confirm the live page shape first — see AGENTS.md Status.")
             raise typer.Exit(code=2) from exc
 
-        for cand in candidates[:limit]:
+        for cand in candidates:
             result = fetcher.fetch(cand.url)
             doc_id, slug = DocumentRecord.build_identity(
                 cand.issuer_name, cand.filing_date, cand.doc_type

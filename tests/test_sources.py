@@ -1,0 +1,93 @@
+"""Tests for the SEBI source adapter (verified against live fixtures).
+
+Fixtures are one-time snapshots of real SEBI pages taken 2026-11-20 (see
+`docs/p2/FINDINGS-vlm-bench-2026-11-20.md` for context; the SEBI shape is
+documented in `sources.SEBIAdapter`). No network access here — the parser must
+behave identically on a saved payload and on the live site.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from indcorp.ingest.manifest import DocType
+from indcorp.ingest.sources import (
+    SEBIAdapter,
+    _extract_issuer,
+    _infer_doc_type,
+    _parse_sebi_date,
+    _split_title,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "sebi"
+
+
+def _load(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+def test_parse_listing_ajax_page() -> None:
+    """Page 0 via the AJAX endpoint: 25 rows, embedded abridged PDFs present."""
+    entries = SEBIAdapter().parse_listing(_load("listing_drhp_p0_ajax.txt"))
+    assert len(entries) == 25
+
+    by_title = {e.title: e for e in entries}
+    # A DRHP row with an embedded abridged-prospectus link.
+    drhp = by_title["IL JIN ELECTRONICS (INDIA) LIMITED - DRHP"]
+    assert drhp.doc_type == DocType.DRHP
+    assert drhp.issuer_name == "IL JIN ELECTRONICS (INDIA) LIMITED"
+    assert drhp.filing_date == date(2026, 11, 17)
+    assert drhp.pdf_url.endswith(".pdf")
+    assert ".html" in drhp.detail_url
+
+    # An addendum row has no embedded link.
+    add = by_title["Chartered Speed Limited_Addendum to the DRHP"]
+    assert add.doc_type == DocType.ADDENDUM
+    assert add.pdf_url == ""
+    assert ".html" in add.detail_url
+
+
+def test_parse_listing_get_page_has_no_embedded_links() -> None:
+    """The plain GET render concatenates the abridged title but carries no link."""
+    entries = SEBIAdapter().parse_listing(_load("listing_drhp_p0.html"))
+    assert len(entries) == 25
+    assert all(e.pdf_url == "" for e in entries)
+    assert all(".html" in e.detail_url for e in entries if e.detail_url)
+
+
+def test_parse_detail_extracts_pdf_url() -> None:
+    pdf = SEBIAdapter().parse_detail(_load("detail_chartered.html"))
+    assert pdf == "https://www.sebi.gov.in/sebi_data/attachdocs/nov-2026/1795063723841.pdf"
+
+
+def test_infer_doc_type() -> None:
+    assert _infer_doc_type("IL JIN ELECTRONICS (INDIA) LIMITED - DRHP") == DocType.DRHP
+    assert _infer_doc_type("Rediff com India Limited - UDRHP-I") == DocType.REVISED_DRHP
+    assert _infer_doc_type("Chartered Speed Limited_Addendum to the DRHP") == DocType.ADDENDUM
+    assert _infer_doc_type("X Limited - Draft Abridged Prospectus") == DocType.ABRIDGED_PROSPECTUS
+    assert _infer_doc_type("X LIMITED - Notice to Investors") == DocType.UNKNOWN
+
+
+def test_extract_issuer() -> None:
+    assert _extract_issuer("IL JIN ELECTRONICS (INDIA) LIMITED - DRHP") == "IL JIN ELECTRONICS (INDIA) LIMITED"
+    assert _extract_issuer("Chartered Speed Limited_Addendum to the DRHP") == "Chartered Speed Limited"
+    assert _extract_issuer("Sagar Defence Engineering Limited -UDRHP- I") == "Sagar Defence Engineering Limited"
+    assert _extract_issuer("Pentacle Consultants I Limited") == "Pentacle Consultants I Limited"
+
+
+def test_parse_sebi_date() -> None:
+    assert _parse_sebi_date("Nov 19, 2026") == date(2026, 11, 19)
+    assert _parse_sebi_date("Oct 06, 2026") == date(2026, 10, 6)
+    assert _parse_sebi_date("garbage") is None
+
+
+def test_split_title() -> None:
+    text = (
+        "Pentacle Consultants (I) Limited - DRHP <br><a href= 'https://www.sebi.gov.in/"
+        "sebi_data/commondocs/oct-2026/x.pdf'>Pentacle - Draft Abridged Prospectus</a>"
+    )
+    assert _split_title(text) == "Pentacle Consultants (I) Limited - DRHP"
+    assert _split_title("Arohan Financial Services Limited - Addendum to DRHP") == (
+        "Arohan Financial Services Limited - Addendum to DRHP"
+    )
