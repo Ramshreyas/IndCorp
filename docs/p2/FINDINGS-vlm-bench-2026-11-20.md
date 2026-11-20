@@ -143,3 +143,21 @@ Recorded as **D27** in `docs/roadmap.md`.
 - `runs/2026-11-20-vlm-bench/{docling,qwen}.jsonl`, `olmocr-workspace/results/*.jsonl` — logs
 - `runs/2026-11-20-vlm-bench/eval.json` — per-page recall/spurious
 - `scripts/05_vlm_bench.py`, `scripts/06_vlm_eval.py` — runner + evaluator
+
+## Setup recipes (so the olmOCR leg can be re-run after cleanup)
+
+olmOCR needs its own venv (it pins `vllm==0.11.2` + `torch>=2.7`, incompatible with the
+main venv). The model cache and venv were removed after the run; re-create with:
+
+```bash
+uv venv .venv-olmocr
+uv pip install --python .venv-olmocr/bin/python "olmocr[gpu]"   # ~11 GB venv
+# serve the model yourself — olmocr's auto-launched vLLM fails silently:
+.venv-olmocr/bin/python -m vllm.entrypoints.openai.api_server \
+  --model allenai/olmOCR-2-7B-1025-FP8 --max-model-len 8192 --gpu-memory-utilization 0.85
+# then point the pipeline at the explicit server:
+.venv-olmocr/bin/python -m olmocr.pipeline <workspace> --pdfs <pages>/*.pdf \
+  --model allenai/olmOCR-2-7B-1025-FP8 --server http://localhost:8000/v1 --markdown
+```
+
+The model (`allenai/olmOCR-2-7B-1025-FP8`, ~9.4 GB, ungated) auto-downloads via HF.

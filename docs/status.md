@@ -121,6 +121,10 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 **Open / next**
 - Run the real SEBI snapshot (small slice first, then date-range for pre-2024 filings).
 - Fill `page_count` in the manifest at snapshot time.
+- **End-of-session cleanup:** removed `.venv-olmocr` (11 GB) + the olmOCR model/vLLM
+  caches (~20 GB) — the benchmark is done and the setup recipe is recorded in
+  `docs/p2/FINDINGS-vlm-bench-2026-11-20.md` §Setup recipes for when the OCR
+  fallback benchmark needs it. Main `.venv` (docling/bs4/pymupdf) kept.
 
 ## Session 3 — 2026-11-20
 
