@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.."
 OUT="${OUT:-data/manifest.jsonl}"
 LOG="${LOG:-runs/$(date +%Y-%m-%d)-post-crawl/post-crawl.log}"
 WAIT_POLL="${WAIT_POLL:-60}"
-RESUME_YEARS="${RESUME_YEARS:-2020 2021}"
+RESUME_YEARS="${RESUME_YEARS:-2010 2017 2020 2021}"
 
 mkdir -p "$(dirname "$LOG")"
 say() { echo "$*" | tee -a "$LOG"; }
