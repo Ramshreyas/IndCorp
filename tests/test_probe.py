@@ -59,11 +59,24 @@ def test_blank_pages_are_absent_and_must_be_excluded():
     assert any("text_layer:2/2" in n for n in notes)
 
 
-def test_mixed_document_is_partial_not_excluded():
+def test_mostly_scanned_document_is_partial_not_excluded():
     """A partly-scanned document still has a usable text layer (D30)."""
-    _, layer, notes = probe_pdf(_pdf("C" * (MIN_CHARS + 5), ""))
+    body = _pdf(*([""] * 3 + ["C" * (MIN_CHARS + 5)] * 2))  # 3/5 empty = 60%
+    _, layer, notes = probe_pdf(body)
     assert layer.value == "partial"
-    assert any("text_layer:1/2" in n for n in notes)
+    assert any("text_layer:3/5" in n for n in notes)
+
+
+def test_one_sparse_page_in_a_long_filing_is_born_digital():
+    """A cover page is not a scan.
+
+    Observed 2026-11-21: real 2013 DRHPs had 1-2 sparse pages out of 386-434. Calling
+    that "partial" would have flagged every genuine filing, so the ratio decides.
+    """
+    body = _pdf(*([""] + ["D" * (MIN_CHARS + 5)] * 99))  # 1/100 = 1%
+    _, layer, notes = probe_pdf(body)
+    assert layer.value == "born_digital"
+    assert any("text_layer:1/100" in n for n in notes)
 
 
 def test_unicode_text_counts_as_text():

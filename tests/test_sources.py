@@ -115,3 +115,37 @@ def test_date_window_is_applied_locally() -> None:
     assert _in_window(date(2015, 6, 30), None, None) is True
     assert _in_window(date(2015, 6, 30), lo, None) is True
     assert _in_window(date(2015, 6, 30), None, hi) is True
+
+
+# -- historical shape (2012-2013), added 2026-11-21 ---------------------------
+# Saved from the live site: a real date-filtered listing page and a real 2013 detail
+# page. These exist because the first historical crawl returned 0 documents — the
+# detail regex required an absolute URL and every pre-2016 filing was dropped.
+
+
+def test_listing_2013_parses() -> None:
+    payload = (FIXTURES / "listing_2012_2013.html").read_text()
+    entries = SEBIAdapter().parse_listing(payload)
+    assert len(entries) == 25
+    assert entries[0].issuer_name == "Great Eastern Energy Corporation Limited"
+    assert entries[0].filing_date == date(2013, 9, 17)
+    # Old rows carry no embedded abridged-prospectus PDF in the title cell.
+    assert entries[0].pdf_url == ""
+    assert entries[0].detail_url.endswith("_25384.html")
+
+
+def test_detail_page_relative_file_path_is_resolved() -> None:
+    payload = (FIXTURES / "detail_2013_relative.html").read_text()
+    url = SEBIAdapter().parse_detail(payload)
+    assert url == "https://www.sebi.gov.in/sebi_data/attachdocs/1379395353546.pdf"
+
+
+def test_detail_page_absolute_url_still_wins() -> None:
+    assert (
+        SEBIAdapter().parse_detail('<iframe src="https://x/web/?file=https://a/b.pdf">')
+        == "https://a/b.pdf"
+    )
+
+
+def test_detail_page_without_a_pdf_is_empty_not_a_guess() -> None:
+    assert SEBIAdapter().parse_detail("<html><body>no filing here</body></html>") == ""

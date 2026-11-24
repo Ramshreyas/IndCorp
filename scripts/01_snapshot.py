@@ -33,6 +33,16 @@ console = Console()
 # pages yield ~0; a born-digital page with a single small table still clears this.
 MIN_TEXT_CHARS_PER_PAGE = 25
 
+# Thresholds turning per-page emptiness into a document verdict. Both are JUDGEMENT, not
+# observation, recorded here so they can be argued with.
+#
+# Observed 2026-11-21 on three 2013 DRHPs (386-434pp): 0-2 pages per document fell below
+# the character threshold — under 0.6% — which is a cover or divider page, not a scan.
+# Classifying 1/434 pages as "partial" made every real filing look mixed, so the ratio,
+# not the existence of one sparse page, decides.
+ABSENT_PAGE_RATIO = 0.90  # >= 90% of pages empty: a scan, and D30 excludes it
+PARTIAL_PAGE_RATIO = 0.02  # > 2% empty: materially mixed, worth flagging
+
 
 def _adapter_ready(cls: type) -> bool:
     """An adapter is 'ready' once it is verified against the live site (no network)."""
@@ -63,16 +73,17 @@ def probe_pdf(body: bytes) -> tuple[int, TextLayer, list[str]]:
             if len(text) < MIN_TEXT_CHARS_PER_PAGE:
                 sparse += 1
 
-        if sparse == pages:
+        ratio = sparse / pages
+        if ratio >= ABSENT_PAGE_RATIO:
             layer = TextLayer.ABSENT
-        elif sparse:
+        elif ratio > PARTIAL_PAGE_RATIO:
             layer = TextLayer.PARTIAL
         else:
             layer = TextLayer.BORN_DIGITAL
         return (
             pages,
             layer,
-            [f"text_layer:{sparse}/{pages} pages < {MIN_TEXT_CHARS_PER_PAGE} chars"],
+            [f"text_layer:{sparse}/{pages} pages < {MIN_TEXT_CHARS_PER_PAGE} chars ({ratio:.2%})"],
         )
     finally:
         doc.close()
@@ -143,13 +154,25 @@ def fetch(
             console.print("Confirm the live page shape first — see AGENTS.md Status.")
             raise typer.Exit(code=2) from exc
 
-        for cand in candidates:
+        # Manual iteration so a transport failure inside `discover` (which yields
+        # lazily, mid-page) stops the run with a message instead of a traceback that
+        # loses the manifest. Everything already saved stays; re-running resumes.
+        cursor = iter(candidates)
+        interrupted = ""
+        while True:
+            try:
+                cand = next(cursor)
+            except StopIteration:
+                break
+            except Exception as exc:  # listing or detail page failed for good
+                interrupted = f"{type(exc).__name__}: {exc}"
+                break
+
             doc_id, slug = DocumentRecord.build_identity(
                 cand.issuer_name, cand.filing_date, cand.doc_type
             )
             rel = Path("archive") / slug / f"{doc_id}.pdf"
             target = Path("data") / rel
-
             try:
                 result = fetcher.fetch(cand.url)
             except Exception as exc:  # network / robots — a fact worth recording
@@ -171,7 +194,7 @@ def fetch(
                 console.print(f"[red]-[/red] {doc_id} fetch failed: {type(exc).__name__}")
                 continue
 
-            if not result.ok():
+            if not result.ok:
                 manifest.add(
                     DocumentRecord(
                         doc_id=doc_id,
@@ -235,8 +258,19 @@ def fetch(
                     f"[green]+[/green] {doc_id} ({result.size_kb} KB, {page_count}pp, "
                     f"{text_layer.value})"
                 )
+            # Save per document, not at the end: a mid-crawl network failure once threw
+            # away a whole run. Re-running resumes cheaply because both the fetch cache
+            # and the manifest dedupe by sha256 — that is the resume story.
+            manifest.save(out)
 
     manifest.save(out)
+    if interrupted:
+        console.print(f"[red]crawl interrupted:[/red] {interrupted}")
+        console.print(
+            f"{len(manifest)} records are saved in {out} — re-run the same command to "
+            "resume (fetch cache + sha256 dedupe make it idempotent)."
+        )
+        raise typer.Exit(code=1)
     if outside_range:
         console.print(
             f"[yellow]warning:[/yellow] {outside_range} listing rows fell outside the "

@@ -39,10 +39,12 @@ NSE blocks the same way, the same rule applies; it does not get cracked either.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import ClassVar
+from urllib.parse import urljoin
 
 import httpx
 
@@ -178,9 +180,21 @@ class SEBIAdapter(SourceAdapter):
         return entries
 
     def parse_detail(self, payload: str) -> str:
-        """Pull the absolute PDF URL out of a SEBI detail page's iframe."""
+        """Pull the PDF URL out of a SEBI detail page's iframe.
+
+        Two shapes exist. Recent detail pages embed an absolute URL; older ones
+        (observed on 2013 filings) embed a bare path:
+            <iframe src='../../../web/?file=/sebi_data/attachdocs/1379395353546.pdf'>
+        Requiring `https?://` here silently dropped every pre-2016 filing, which is
+        most of the training split — so the relative form is resolved, not skipped.
+        """
         m = re.search(r"file=(https?://[^'\">]+?\.pdf)", payload, re.I)
-        return m.group(1) if m else ""
+        if m:
+            return m.group(1)
+        m = re.search(r"file=(/[^'\">]+?\.pdf)", payload, re.I)
+        if m:
+            return urljoin(self.index_url, m.group(1))
+        return ""
 
     # -- discovery --------------------------------------------------------
 
@@ -234,6 +248,11 @@ class SEBIAdapter(SourceAdapter):
                     if not entries:
                         break
                     rows += len(entries)
+
+                    # Paging is a request too. Without this the listing loop posts
+                    # 90+ pages back-to-back and the politeness contract applies only
+                    # to detail pages — which is precisely backwards.
+                    time.sleep(delay_s)
 
                     # An entire page older than the window means we have paged past
                     # the bottom of it — stop instead of crawling to the end of time.
@@ -306,22 +325,17 @@ class SEBIAdapter(SourceAdapter):
             "smText": sm_text,
             "doDirect": str(page),
         }
-        # Same AJAX endpoint for every page. Referer is required — SEBI's WAF
-        # returns 530 without it. The plain GET render omits the embedded
-        # abridged-prospectus links, so POSTing is more uniform and informative.
-        resp = client.post(
+        resp = _post_with_retry(
+            client,
             self.listing_ajax_url,
-            data=data,
-            headers={"Referer": f"{self.listing_page_url}?doListing=yes&sid=3&ssid=15&smid={smid}"},
+            data,
+            referer=(f"{self.listing_page_url}?doListing=yes&sid=3&ssid=15&smid={smid}"),
         )
-        resp.raise_for_status()
         return resp.text
 
     def _entry_candidates(
         self, entry: ListingEntry, base_dt: DocType, client: httpx.Client, delay_s: float
     ) -> list[Candidate]:
-        import time
-
         out: list[Candidate] = []
         dt = entry.doc_type if entry.doc_type != DocType.UNKNOWN else base_dt
 
@@ -331,7 +345,7 @@ class SEBIAdapter(SourceAdapter):
         main_url = ""
         if entry.detail_url:
             time.sleep(delay_s)
-            main_url = self.parse_detail(client.get(entry.detail_url).text)
+            main_url = self.parse_detail(_get_with_retry(client, entry.detail_url).text)
         elif entry.pdf_url:
             main_url = entry.pdf_url
         if main_url:
@@ -406,6 +420,56 @@ def _in_window(d: date | None, from_date: date | None, to_date: date | None) -> 
     if from_date is not None and d < from_date:
         return False
     return not (to_date is not None and d > to_date)
+
+
+LISTING_ATTEMPTS = 3
+
+
+def _post_with_retry(
+    client: httpx.Client,
+    url: str,
+    data: dict[str, str],
+    *,
+    referer: str,
+    attempts: int = LISTING_ATTEMPTS,
+) -> httpx.Response:
+    """POST one listing page, retrying transient network failures.
+
+    A single DNS blip mid-crawl used to abort discovery and discard the whole run, so
+    transport errors are retried with backoff. A 4xx/5xx is *not* retried here: it is a
+    fact about the endpoint, and retrying harder is exactly what politeness forbids.
+    """
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            # Referer is required — SEBI's WAF returns 530 without it.
+            resp = client.post(url, data=data, headers={"Referer": referer})
+        except httpx.TransportError as exc:
+            last = exc
+            if attempt < attempts - 1:
+                time.sleep(2.0 * (2**attempt))
+            continue
+        resp.raise_for_status()
+        return resp
+    raise RuntimeError(f"listing page unreachable after {attempts} attempts: {last}") from last
+
+
+def _get_with_retry(
+    client: httpx.Client, url: str, *, attempts: int = LISTING_ATTEMPTS
+) -> httpx.Response:
+    """GET a detail page, retrying transport errors only."""
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            resp = client.get(url)
+        except httpx.TransportError as exc:
+            last = exc
+            if attempt < attempts - 1:
+                time.sleep(2.0 * (2**attempt))
+            continue
+        resp.raise_for_status()
+        return resp
+    raise RuntimeError(f"detail page unreachable after {attempts} attempts: {last}") from last
 
 
 _DOC_MARKERS: list[tuple[str, DocType]] = [
