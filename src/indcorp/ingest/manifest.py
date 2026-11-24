@@ -14,6 +14,7 @@ append-only JSONL so it diffs cleanly and survives partial writes. Rules:
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections import Counter
 from datetime import date, datetime, timezone
@@ -221,11 +222,21 @@ class Manifest:
         return cls(records)
 
     def save(self, path: Path | str) -> None:
+        """Write the manifest atomically.
+
+        The snapshot saves after *every* document, so a crash during a write must not be
+        able to leave a half-written manifest behind. A 5-hour crawl once stood to lose
+        everything to a truncate-then-write; write to a sibling temp file and rename.
+        """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w") as fh:
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        with tmp.open("w") as fh:
             for rec in sorted(self._by_id.values(), key=lambda r: r.doc_id):
                 fh.write(rec.model_dump_json() + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
 
     # -- reporting ---------------------------------------------------------
 

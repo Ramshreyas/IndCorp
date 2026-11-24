@@ -176,3 +176,23 @@ def test_extra_fields_still_forbidden():
     """extra='forbid' is the project rule — a typo'd exclusion field must not pass."""
     with pytest.raises(ValueError, match="extra"):
         make("x", exluded_reason=ExclusionReason.FETCH_FAILED)
+
+
+def test_save_is_atomic(tmp_path: Path):
+    """A crash mid-write must not be able to truncate the manifest.
+
+    The snapshot saves after every document during a multi-hour crawl, so a half-written
+    file is a real failure mode — the old truncate-then-write could lose the whole run.
+    """
+    m = Manifest()
+    m.add(make("a", sha=HASH_A, text_layer=TextLayer.BORN_DIGITAL))
+    path = tmp_path / "manifest.jsonl"
+    m.save(path)
+    assert path.exists()
+    assert not (tmp_path / "manifest.jsonl.tmp").exists()
+    assert len(Manifest.load(path)) == 1
+
+    # A second save replaces the file wholesale, never appends to a stale one.
+    m.add(make("b", sha=HASH_B, text_layer=TextLayer.BORN_DIGITAL))
+    m.save(path)
+    assert len(Manifest.load(path)) == 2

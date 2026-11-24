@@ -202,3 +202,15 @@ def test_corrigendum_candidate_is_not_resolved_to_a_pdf() -> None:
     assert len(cands) == 1
     assert cands[0].out_of_scope_reason == "not_an_offer_document"
     assert cands[0].doc_type is DocType.UNKNOWN
+
+
+def test_public_notice_and_advertisement_are_not_offer_documents() -> None:
+    """Observed 2026-11-24 in the full crawl: 'Public Notice' and issue advertisements
+    were typed DRHP, downloaded, and excluded as scans — the same mistyping as the
+    corrigenda, one marker further along."""
+    for title in (
+        "Cairn India Ltd - Public Notice",
+        "Spice Communications Limited - Public Notice",
+        "Emaar MGF Land Limited - Public Issue Revised Issue Advertisement",
+    ):
+        assert _out_of_scope_reason(title) == "not_an_offer_document"

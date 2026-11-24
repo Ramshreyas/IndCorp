@@ -508,7 +508,10 @@ _DOC_MARKERS: list[tuple[str, DocType]] = [
 _NOT_OFFER_MARKERS = (
     "corrigendum",
     "public announcement",
+    "public notice",
     "notice to investors",
+    "issue advertisement",
+    "advertisement",
     "press release",
 )
 
