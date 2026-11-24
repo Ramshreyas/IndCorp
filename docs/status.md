@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 in progress — SEBI adapter verified, 35 documents crawled (2008–2023), 34 in corpus, 1 fetch failure. P2 unblocked (D27: Docling), born-digital only (D30) and D30's exclusion rate is 0%. P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 in progress — SEBI adapter verified, 98 documents crawled (2007–2025), 93 in corpus, 35,792 pages, 581 MB. D30 verified: no scanned DRHP found (0 `no_text_layer`), 2 `partial`. P2 unblocked (D27: Docling). P3 schema still v0.3.0, not v1 (gate: D28).**
 
 Nothing was blocked on the human as of 2026-11-21 — the three open calls (v1 test size,
 BSE, OCR scope) are now D28/D29/D30. The next blocker is the full crawl, not a decision.
@@ -31,7 +31,7 @@ been published. There is no corpus yet, only three sample documents.
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D26 |
-| P1 Corpus snapshot | **in progress.** SEBI adapter implemented + 11 parser tests; **35 documents crawled** (2008 ×4, 2009 ×5, 2012 ×6, 2018 ×8, 2023 ×12), 13,176 pages, 221 MB, 34 in corpus. Date-range filter verified server-side (`dd-mm-yyyy`). Full crawl not yet run |
+| P1 Corpus snapshot | **in progress.** SEBI adapter implemented + 14 parser tests; **98 documents crawled** across narrow date windows, 35,792 pages, 581 MB, 93 in corpus, 5 excluded (4 `not_an_offer_document`, 1 `fetch_failed`). Date-range filter verified server-side (`dd-mm-yyyy`). Year coverage is stratified but **not complete** — 2005–2006, 2010, 2014, 2016, 2019, 2021, 2024 unsampled |
 | P2 Parsing | **unblocked.** Ingestion tool chosen (D27). **Born-digital only, no OCR fallback (D30).** Parser not yet built |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
@@ -60,7 +60,7 @@ docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; t
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
                                         incl. real 2013 pages with relative iframes)
-tests/test_sources.py                    11 parser tests
+tests/test_sources.py                    14 parser tests
 tests/test_probe.py                     6 text-layer probe tests (synthesized PDFs)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval}.py   VLM benchmark runner + evaluator (O22)
@@ -71,16 +71,16 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Full SEBI crawl over 2005–2023** (no `--limit`), reporting the exclusion rate. This
-   is simultaneously the D30 falsification check at scale and the D29 completeness check.
-   Narrow windows are required for era coverage — a `--limit` inside a multi-year window
+1. **Full SEBI crawl 2005–2025, no `--limit`** — ~2,290 listing rows, multi-hour, resumable
+   (fetch cache + sha256 dedupe). Fills the unsampled years and is the only real answer to
+   D29's completeness question. Run it in narrow windows: a `--limit` inside a wide window
    only samples its newest end.
-2. **Retry `polycab-india-limited_2018-11-02`** — recorded `fetch_failed` (transport
-   error, 3 attempts). Re-running is free and idempotent.
-3. Then P2 parsing with Docling. Watch the `no_text_layer` exclusion count as the corpus
-   grows past n≈200: near-zero means D30 was right.
-4. **Leave the dev/test windows (2024 H1, 2024-07 → 2025-12-31) alone** until a release
-   candidate exists — AGENTS.md rule 3.
+2. **Retry `mtar-technologies-limited_2020-12-21`** — the one remaining `fetch_failed`.
+3. Then P2 parsing with Docling. Two known-good cases from the crawl:
+   `wog-technologies-limited` (18 text-free pages of 504 — the `partial` case) and the
+   Aarvee 3-page addendum (short-document edge case).
+4. **Do not evaluate anything in the 2025 window** until a release candidate exists —
+   AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
 
@@ -92,27 +92,29 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 - **OCR → D30: fallback descoped, v1 is born-digital-only.** Documents without a text
   layer are excluded and *recorded as excluded*.
 
-Re-escalate if the D30 exclusion rate turns out material (it would mean a corpus
-survivorship-biased toward recent filings, and D30 would be the wrong call), or if the
-D29 crawl exposes a real gap against the ~2,000 target.
+Re-escalate if the full crawl finds a scanned DRHP — it would make D30's exclusion rule
+load-bearing for real, with `wog-technologies` as the obvious first test — or if it
+exposes a gap against the ~2,000 target.
 
 ## Do not treat as settled
 
 - **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
   Nothing in v1 may claim scanned-page handling.
-- **D30's exclusion rate is 0% at n=35 (2008–2023), which is evidence, not proof.** All
-  34 in-corpus documents have a full text layer; nothing was excluded as a scan. n=35,
-  one source, and **pre-2008 is unsampled** — the oldest document obtained is 2008-10-29.
-  Re-check at n≈200 before D30 is treated as settled.
+- **D30 holds at n=93, with one honest qualification.** No DRHP crawled (2007–2025) was
+  excluded as a scan: 91 `born_digital`, 2 `partial`, 0 `absent`. But SEBI *does* host
+  scanned filings — four 1-page corrigenda/announcements, now skipped by title. The claim
+  is "no scanned *offer document* found", not "the archive is all digital".
+  **Unsampled: 2005–2006, 2010, 2014, 2016, 2019, 2021, 2024.**
 - **The OCR fallback is still unbenchmarked.** D30 descoped it on the grounds that it was
-  unjustifiable, not that a VLM was measured on a scan. Nothing above is evidence that a
-  VLM would handle a scanned page well.
+  unjustifiable, not that a VLM was measured on a scan. `wog-technologies` (18 text-free
+  pages of 504) is the test case if it is ever revisited.
 - **C1 (risk taxonomy) is judged from n=3.** The claim that risk-factor grouping is
   issuer-specific could be wrong; three documents cannot establish a corpus-wide fact.
   Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`. D28 now says the
   string that closes this is 20 documents with the last ~4 unseen.
-- **D29's "2,290 is enough" is DERIVED, not observed** — it assumes those records are the
-  complete historical set. The date-range crawl either confirms it or reopens D29.
+- **D29's "2,290 is enough" is still DERIVED, not observed** — 98 records is a sample, not
+  the archive, and no full crawl has run. The count and the withdrawn/lapsed question are
+  both open.
 - `docs/roadmap.md` §2 token estimate (~545k/document) comes from three documents.
 
 ---
@@ -159,8 +161,51 @@ D29 crawl exposes a real gap against the ~2,000 target.
    detail pages were throttled. The rate-limit contract was applied to the wrong half.
 
 **Open / next**
-- Full 2005–2023 crawl; D29 completeness and D30 exclusion rate both come out of it.
-- Retry the one `fetch_failed` record (Polycab, 2018).
+- Full 2005–2025 crawl (multi-hour, resumable); one `fetch_failed` left to retry.
+
+## Session 4 — 2026-11-21 (part 2b: the rest of the crawl)
+
+**Goal:** extend the crawl across eras after the first 35 documents.
+
+**Done**
+- Crawled 13 narrow date windows. Final: **98 records, 93 in corpus, 5 excluded
+  (4 `not_an_offer_document`, 1 `fetch_failed`), 35,792 pages, 581 MB**, spanning
+  2007 → 2025. Polycab (2018) fetched on retry.
+- **D30 verdict at n=93: no scanned DRHP.** 91 `born_digital`, 2 `partial`, 0 `absent`.
+  Text layers hold back to 2007-12-26.
+- **Discovery that changes D30's framing:** four rows in the DRHP sub-listing are
+  *single-page scans* — corrigenda and a public announcement. They were typed `drhp`,
+  downloaded, and excluded as `no_text_layer`, which mistyped them and inflated the
+  exclusion rate into looking like a scanning problem. Now recognised by title
+  (`_out_of_scope_reason`), recorded as `not_an_offer_document`, and **not downloaded at
+  all**. So the accurate claim is "no scanned *offer document* found", not "the archive is
+  all digital".
+- Pruned 3 mistyped records and re-crawled the affected windows (2010–2011, 2014–2015,
+  2016–2017) to verify the fix live. Pruned doc_ids: `corrigendum-to-a-team-edutech-limited`
+  (2011-12-22), `gvr-infra-projects-limited-public-announcement` (2015-11-20),
+  `srei-equipment-finance-limited-corrigendum…` (2017-12-12).
+- `partial` earned its place: `wog-technologies-limited` (2025) has 18 text-free pages of
+  504 — a scanned annexure inside a digital DRHP, and the natural first test if the OCR
+  fallback is ever revisited.
+- 56 tests (was 53).
+
+**Got wrong / flagged (the error pattern to inherit)**
+1. **A silent run is not an empty window.** The first 2024–2025 crawl printed nothing and I
+   nearly recorded "no filings in that window". Re-running printed four documents; the
+   output had been swallowed and the run had actually succeeded. Assert on what a run
+   *produced*, never on what it printed — the mirror image of the zero-records bug.
+2. **Type classification was doing hidden work.** `_infer_doc_type` fell through to the
+   sub-listing's base type, so anything in the DRHP list became a DRHP. Corrigenda and
+   announcements are not offer documents, and treating them as such distorted the one
+   number (the exclusion rate) that D30 is judged by. A classifier fallback that silently
+   guesses is worse than one that returns UNKNOWN.
+3. **Year coverage is not completeness.** Twelve windows × 8 documents is a stratified
+   sample, not the archive. I have to keep saying this: 98 records does not answer D29.
+
+**Open / next**
+- Full crawl, no `--limit` (~2,290 rows, multi-hour, resumable).
+- Retry `mtar-technologies-limited_2020-12-21` (`fetch_failed`).
+- Then P2: Docling parse, with `wog-technologies` and the Aarvee addendum as known cases.
 
 ## Session 4 — 2026-11-21 (part 1: decisions)
 

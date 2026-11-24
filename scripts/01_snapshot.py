@@ -173,6 +173,34 @@ def fetch(
             )
             rel = Path("archive") / slug / f"{doc_id}.pdf"
             target = Path("data") / rel
+
+            # Declared out of scope by the adapter (corrigendum, public announcement):
+            # recorded as excluded and never downloaded. Skipping the fetch is the point
+            # — these are 1-page notices, and fetching them made the D30 exclusion rate
+            # look like a scanning problem when it was a typing problem.
+            if cand.out_of_scope_reason:
+                manifest.add(
+                    DocumentRecord(
+                        doc_id=doc_id,
+                        issuer_name=cand.issuer_name,
+                        issuer_slug=slug,
+                        doc_type=DocType.UNKNOWN,
+                        filing_date=cand.filing_date,
+                        source_url=cand.url,
+                        source_site=cand.source_site,
+                        excluded_reason=ExclusionReason.NOT_AN_OFFER_DOCUMENT,
+                        notes=[
+                            f"out_of_scope:{cand.out_of_scope_reason}",
+                            f"listing_label:{cand.listing_label}",
+                        ],
+                    )
+                )
+                manifest.save(out)
+                console.print(
+                    f"[dim]·[/dim] {doc_id} not an offer document ({cand.out_of_scope_reason}), "
+                    "not downloaded"
+                )
+                continue
             try:
                 result = fetcher.fetch(cand.url)
             except Exception as exc:  # network / robots — a fact worth recording

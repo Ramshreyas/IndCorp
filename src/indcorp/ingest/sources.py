@@ -66,6 +66,11 @@ class Candidate:
     doc_type: DocType = DocType.UNKNOWN
     filing_date: date | None = None
     listing_label: str = ""
+    # Set when the row is a real SEBI filing but not an offer document (corrigenda,
+    # public announcements, notices). Those are recorded as excluded *without* being
+    # downloaded: they were 1-page scans and they were inflating the `no_text_layer`
+    # rate, which is the number that decides whether D30 was right.
+    out_of_scope_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -339,6 +344,23 @@ class SEBIAdapter(SourceAdapter):
         out: list[Candidate] = []
         dt = entry.doc_type if entry.doc_type != DocType.UNKNOWN else base_dt
 
+        # A corrigendum or public announcement is a SEBI filing but not an offer
+        # document. Resolve no PDF for it: the row is recorded as excluded and the
+        # download is skipped entirely (they are 1-page scans — see _NOT_OFFER_MARKERS).
+        scope = _out_of_scope_reason(entry.title)
+        if scope:
+            return [
+                Candidate(
+                    url=entry.detail_url or entry.pdf_url,
+                    issuer_name=entry.issuer_name,
+                    source_site=SourceSite.SEBI,
+                    doc_type=DocType.UNKNOWN,
+                    filing_date=entry.filing_date,
+                    listing_label=entry.title,
+                    out_of_scope_reason=scope,
+                )
+            ]
+
         # Main filing. The listing's embedded PDF (when present) is the *abridged*
         # prospectus companion, so the main filing always resolves via the detail
         # page; fall back to the embedded link only if there is no detail page.
@@ -480,6 +502,25 @@ _DOC_MARKERS: list[tuple[str, DocType]] = [
     ("notice to investors", DocType.UNKNOWN),
 ]
 
+# Titles that are filings but not offer documents. Observed 2026-11-21: these are
+# single-page scans (corrigenda, public announcements), so counting them as DRHPs both
+# mistyped them and made the exclusion rate look like a scanning problem.
+_NOT_OFFER_MARKERS = (
+    "corrigendum",
+    "public announcement",
+    "notice to investors",
+    "press release",
+)
+
+
+def _out_of_scope_reason(title: str) -> str:
+    low = title.lower()
+    for marker in _NOT_OFFER_MARKERS:
+        if marker in low:
+            return "not_an_offer_document"
+    return ""
+
+
 _PDF_HREF_RE = re.compile(r"href\s*=\s*['\"]?([^'\">\s]+\.pdf)", re.I)
 
 
@@ -508,6 +549,8 @@ def _parse_sebi_date(s: str) -> date | None:
 
 def _infer_doc_type(title: str) -> DocType:
     low = title.lower()
+    if _out_of_scope_reason(title):
+        return DocType.UNKNOWN
     for marker, dt in _DOC_MARKERS:
         if marker in low:
             return dt

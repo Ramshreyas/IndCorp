@@ -13,10 +13,12 @@ from pathlib import Path
 
 from indcorp.ingest.manifest import DocType
 from indcorp.ingest.sources import (
+    ListingEntry,
     SEBIAdapter,
     _extract_issuer,
     _in_window,
     _infer_doc_type,
+    _out_of_scope_reason,
     _parse_sebi_date,
     _split_title,
 )
@@ -149,3 +151,54 @@ def test_detail_page_absolute_url_still_wins() -> None:
 
 def test_detail_page_without_a_pdf_is_empty_not_a_guess() -> None:
     assert SEBIAdapter().parse_detail("<html><body>no filing here</body></html>") == ""
+
+
+# -- out-of-scope filings (2026-11-21) ---------------------------------------
+# Corrigenda and public announcements arrive in the DRHP sub-listing and used to be
+# typed as DRHPs, downloaded, then excluded as no_text_layer (they are 1-page scans).
+# That mistyping inflated the D30 exclusion rate, which is a decision-bearing number.
+
+
+def test_corrigendum_is_not_an_offer_document() -> None:
+    assert (
+        _out_of_scope_reason("Corrigendum to A - Team Edutech Limited") == "not_an_offer_document"
+    )
+    assert (
+        _out_of_scope_reason("SREI Equipment Finance Limited - Corrigendum to DRHP")
+        == "not_an_offer_document"
+    )
+    assert (
+        _out_of_scope_reason("GVR Infra Projects Limited - Public Announcement")
+        == "not_an_offer_document"
+    )
+
+
+def test_offer_documents_are_not_flagged_out_of_scope() -> None:
+    for title in (
+        "Brainbees Solutions Limited - DRHP",
+        "Arohan Financial Services Limited - Addendum to DRHP",
+        "Some Issuer Limited - UDRHP-I",
+        "Some Issuer Limited",
+    ):
+        assert _out_of_scope_reason(title) == ""
+
+
+def test_corrigendum_candidate_is_not_resolved_to_a_pdf() -> None:
+    """The adapter must not spend a request on a document it will not use."""
+    entry = ListingEntry(
+        issuer_name="A - Team Edutech Limited",
+        title="Corrigendum to A - Team Edutech Limited",
+        filing_date=date(2011, 12, 22),
+        detail_url="https://www.sebi.gov.in/filings/public-issues/dec-2011/x_1.html",
+        pdf_url="",
+        doc_type=_infer_doc_type("Corrigendum to A - Team Edutech Limited"),
+    )
+    cands = SEBIAdapter()._entry_candidates(
+        entry,
+        DocType.DRHP,
+        client=None,
+        delay_s=0.0,  # type: ignore[arg-type]
+    )
+    assert len(cands) == 1
+    assert cands[0].out_of_scope_reason == "not_an_offer_document"
+    assert cands[0].doc_type is DocType.UNKNOWN
