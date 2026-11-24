@@ -23,8 +23,8 @@ from `brief` should not lead, because it is not provable at this scale (see `§7
 | Phase | Name | Status | Notes |
 |---|---|---|---|
 | P0 | Planning & decisions | **complete** | All 14 listed decisions resolved (t10). Open items moved to `§4` |
-| P1 | Corpus acquisition & snapshot | **in progress** | SEBI adapter verified & implemented (2,290 DRHP-list records reachable); BSE edge-blocked, NSE pending. Time-sensitive (`§7 R4`) |
-| P2 | Parsing & structuring | **in progress** | Ingestion tool chosen (D27: Docling primary). Highest engineering risk (`§7 R2`) |
+| P1 | Corpus acquisition & snapshot | **in progress** | SEBI adapter verified & implemented (2,290 DRHP-list records reachable). **BSE dropped (D29)**; NSE pending and must not be cracked if it blocks. Time-sensitive (`§7 R4`) |
+| P2 | Parsing & structuring | **in progress** | Ingestion tool chosen (D27: Docling primary). **Born-digital only (D30)** — no OCR fallback in v1. Highest engineering risk (`§7 R2`) |
 | P3 | Schema v1 + gold set + baselines | **in progress** | Schema v0.3.0 drafted (`docs/schema/v0.3/drhp.py`), 26 contract tests; D25 cross-check harness built and run. Long pole in calendar time (`§7 R3`) |
 | P4 | Continuous pre-training | 0% | Blocked on P2 |
 | P5 | SFT + constrained decoding | 0% | Blocked on P3 |
@@ -42,7 +42,7 @@ Repo is scaffolded — schema v0.3.0, ingest scripts, cross-check harness, 26 te
 | D1 | **India as the wedge** — DRHPs + annual reports + exchange disclosures | English-only (dodges EU multilingual fragmentation), under-served vs SEC EDGAR, high disclosure volume |
 | D2 | **Qwen3 family, Apache-2.0** | True open licence. Llama's community licence (acceptable-use + naming clause) contradicts "absolutely everything open source" |
 | D3 | **Start from a clean base model**, not a pre-fine-tuned extractor (NuExtract, Lift, etc.) | Avoids format "training tax"; base model has maximum plasticity for CPT. See `notes.pdf` |
-| D4 | **Corpus sourced first-hand** from SEBI / BSE / NSE / issuer / lead-manager sites. Never aggregators | Aggregator ToS (Chittorgarh, Prime Database, Trendlyne) likely prohibit redistribution; they also re-host copyrighted text |
+| D4 | **Corpus sourced first-hand** from SEBI / issuer / lead-manager sites. Never aggregators. **BSE and NSE removed from the permitted list by D29** (conduct, not coverage) | Aggregator ToS (Chittorgarh, Prime Database, Trendlyne) likely prohibit redistribution; they also re-host copyrighted text |
 | D5 | **Legal basis is strong**: DRHPs are mandatory public disclosure (ICDR 2018 Reg 26); annual reports likewise (LODR Reg 34/36/46). DPDP 2023 s.3(c)(ii)(B) puts that personal data out of scope | Documented in `§8` |
 | D6 | **Eval-first**: frozen gold set and baseline numbers exist *before* any training run | A checkpoint without a benchmark is not releasable |
 | D7 | **Schema extraction is the product**; Q&A is a downstream byproduct, not a training objective | Avoids objective interference (strict JSON vs conversational prose) |
@@ -66,7 +66,10 @@ Repo is scaffolded — schema v0.3.0, ingest scripts, cross-check harness, 26 te
 
 | D25 | **Self-verification via cross-checkers (D25).** Frontier models, queried independently, judge whether a cited passage supports a claim — `supported` / `contradicted` / `insufficient`. Agreement across models raises confidence; disagreement flags the row for human review. Also used to cross-read *visual* pages (rotated-header tables) where the text layer fails | Directly answers "how do we sanity-check the agent's work". A verdict is a **second opinion, never a source of truth** — gold labels stay human (AGENTS.md rule 2). Verifier model ids are resolved at run time from Artificial Analysis (D24), never hardcoded. Every prompt/response logged to `runs/crosscheck/` with cost |
 | D26 | **Three-document handover protocol.** `docs/status.md` = resumption point (rewritten top, append-only log). `AGENTS.md` = unchanging rules. `docs/roadmap.md` = decisions + rationale | A new session must know *where we are* (status), *what is binding* (rules) and *why* (decisions) without re-deriving any of it. Findings docs hold the evidence, with page numbers and quotes |
-| D27 | **Ingestion: Docling primary, VLM fallback (O22).** P2 parses born-digital PDFs with Docling; a vision-OCR fallback (D12's Qwen/olmOCR class) is reserved for pages whose text layer is absent or corrupted | Benchmarked 2026-11-20 on 10 table-heavy pages (`docs/p2/FINDINGS-vlm-bench-2026-11-20.md`). Docling matched Qwen2.5-VL-72B on numeric fidelity (0 hallucinated digits each) and beat olmOCR-2-7B (6 spurious + 1 empty page). Free, CPU-only, markdown output → D19. The OCR fallback path itself is **not yet benchmarked** (no scanned docs in the sample set) |
+| D27 | **Ingestion: Docling primary, VLM fallback (O22).** P2 parses born-digital PDFs with Docling; a vision-OCR fallback (D12's Qwen/olmOCR class) is reserved for pages whose text layer is absent or corrupted | Benchmarked 2026-11-20 on 10 table-heavy pages (`docs/p2/FINDINGS-vlm-bench-2026-11-20.md`). Docling matched Qwen2.5-VL-72B on numeric fidelity (0 hallucinated digits each) and beat olmOCR-2-7B (6 spurious + 1 empty page). Free, CPU-only, markdown output → D19. The OCR fallback path itself is **not yet benchmarked** (no scanned docs in the sample set). **Amended by D30:** the fallback is descoped from v1 entirely — v1 is born-digital-only |
+| D28 | **Schema v1 gate: 20 hand-checked documents, stratified.** The count is fixed — the assistant's earlier "20" is now the human's decision and is binding. Count alone is not the criterion: v1 is called when the 20th document parses cleanly *and* forces zero schema changes | Adopted 2026-11-21. "20" was originally an assistant proposal (flagged as such in `status.md`); it is now locked so the gate cannot drift. The convergence clause is unchanged from the v0.x promotion bar — a count without convergence rewards schema churn, and convergence without a count never terminates. **Stratification locked 2026-11-21** (the human accepted the proposed spec): ≥2 financial-services issuers (NBFC / bank / insurer), ≥2 OFS-heavy (100% offer-for-sale, exercising C3's counts-vs-amounts reversal), ≥2 pre-2019 filings and ≥1 pre-2013 (older Schedule VI layouts), spread across manufacturing / services / infra / pharma. **Unseen clause locked:** the final ~4 documents must never have been read before parsing. Without it, "zero schema changes" is circular — the gate would only re-read what shaped the schema |
+| D29 | **BSE is out of scope. Corpus sources are SEBI + issuer + lead-manager sites only.** This narrows D4's source list; it does not widen it | Adopted 2026-11-21. BSE is Akamai-403'd on both the page and the API, and the only routes past it are ways of defeating an anti-bot control — which `AGENTS.md` ("we are a guest") and D4's politeness rule do not license. The coverage cost is close to zero: D4 already permits SEBI and SEBI hosts the DRHP itself, and the DRHP listing paginated to **2,290 records** — at or above the ~2,000 target. *Derived, not verified:* whether those 2,290 are the complete historical set is unconfirmed until the date-range crawl runs; if a real coverage hole appears, reopen this deliberately rather than quietly. **Precedent:** the same conduct rule now applies to NSE, which stays unverified and must not be cracked if it blocks |
+| D30 | **v1 is born-digital-only. The vision-OCR fallback is descoped.** D27's fallback is not built, not benchmarked and not claimed for v1 | Adopted 2026-11-21. The fallback could not be justified without real scanned documents, and rasterising our own PDFs would produce a number while evidencing nothing (no skew, noise, or degradation). Scoping it out is the honest option; keeping it would leave D27 overstated in the roadmap and imply a capability we never measured. **Operational consequence (binding):** a document with no usable text layer is **excluded from the corpus and recorded as excluded, with the reason** — never OCR'd on a best-effort basis and never handed to the extractor. P1 must record born-digital-vs-scanned per document so the exclusion rate is visible rather than a silent shrink of the corpus. **If that rate turns out to be material, this decision is wrong** — the corpus would be survivorship-biased toward recent filings, and the fix is a real OCR benchmark, not a wider net |
 ---
 
 ## 4. Decisions: status
@@ -105,21 +108,22 @@ Repo is scaffolded — schema v0.3.0, ingest scripts, cross-check harness, 26 te
 Exit: O1–O5 resolved; schema v0 draft reviewed; repo scaffold exists; this doc updated.
 
 ### P1 — Corpus acquisition & snapshot
-- Crawl SEBI public-issues index, BSE/NSE IPO archives, issuer + lead-manager sites
-- Politely: rate-limit, cache, respect robots.txt (NSE has aggressive anti-bot)
-- Record per document: source URL, retrieval timestamp, SHA-256, page count, doc type, issuer, CIN, filing date
+- Crawl SEBI public-issues index ~~BSE/NSE IPO archives~~, issuer + lead-manager sites. **BSE dropped (D29, conduct); NSE unverified and subordinate to the same conduct rule**
+- Politely: rate-limit, cache, respect robots.txt. Never defeat an anti-bot control (`D29`)
+- Record per document: source URL, retrieval timestamp, SHA-256, page count, doc type, issuer, CIN, filing date, **and born-digital-vs-scanned (D30)**
 - Model document identity as `(issuer, filing_date, doc_type, version)` — DRHP → addenda → revised DRHP → RHP → prospectus
 - Include withdrawn/lapsed filings (rare negative examples; DRHPs are otherwise survivorship-biased)
-- Target: ~2,000 DRHPs (~400–500M tokens), 5,000 annual reports (~650M tokens) for a later v2
-- Exit: manifest + hashes committed; local archive; no dead links; document count reported
+- **Excluded documents are recorded as excluded, with the reason (D30)** — never silently dropped, so the exclusion rate is measurable
+- Target: ~2,000 DRHPs (~400–500M tokens), 5,000 annual reports (~650M tokens) for a later v2. *The DRHP target is now bounded by what SEBI hosts and by the D30 born-digital filter, not by BSE*
+- Exit: manifest + hashes committed; local archive; no dead links; document count reported **plus the exclusion count and its reasons**
 
 ### P2 — Parsing & structuring (highest engineering risk)
-- PDF → text: PyMuPDF / pdfplumber / Docling; OCR path for pre-2010 scans
+- PDF → text: Docling (D27). **Born-digital only in v1 (D30)** — no OCR path
 - **Table structure recovery** — restated financials and use-of-proceeds tables are the highest-value targets and the hardest part
 - Chapter segmentation against the Schedule VI section order
 - Boilerplate detection and template clustering (see R1)
 - Near-duplicate detection (MinHash / LSH)
-- Exit: 20 hand-checked documents parse cleanly; table recovery accuracy measured, not assumed
+- Exit: **20 hand-checked, stratified, born-digital documents parse cleanly, the last ~4 unseen before parsing, and force zero schema changes (D28)**; table recovery accuracy measured, not assumed
 
 ### P3 — Schema v1, gold set, baselines
 - Pydantic v1 schema + JSON-Schema export (for constrained decoding)
@@ -197,10 +201,10 @@ Exit: O1–O5 resolved; schema v0 draft reviewed; repo scaffold exists; this doc
 
 Data:
 - [ ] O8 snapshot timing
-- [ ] **Choose the ingestion VLM** (D12) — Docling vs Qwen2.5-VL vs olmOCR; benchmark all three on 10 table-heavy pages before committing
+- [x] **Choose the ingestion VLM** (D12) — → D27 (Docling primary)
 - [ ] Boilerplate clustering approach (R6)
 - [ ] Table extraction accuracy measurement protocol (R2) — the VLM must be scored, not trusted
-- [ ] OCR threshold for older scans — possibly moot given D12
+- [x] ~~OCR threshold for older scans~~ — **moot: no OCR path in v1 (D30)**. Reopens only if the D30 exclusion rate proves material
 - [ ] Storage/checksum conventions
 
 Schema:

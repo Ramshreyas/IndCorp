@@ -1,9 +1,9 @@
 # Status — read this first
 
-Last updated: **2026-11-20**, end of session 3.
+Last updated: **2026-11-21**, session 4.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
-*why* (decisions D1–D27), this file holds *where we are and what is next*.
+*why* (decisions D1–D30), this file holds *where we are and what is next*.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3–§4 → the findings notes.
 Reading only this file risks repeating settled decisions; reading only the roadmap risks
@@ -20,17 +20,20 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 in progress — SEBI adapter verified & implemented, end-to-end snapshot works. P2 unblocked (D27: Docling). P3 schema still v0.3.0, not v1.**
+**P0 done. P1 in progress — SEBI adapter verified & implemented, end-to-end snapshot works. P2 unblocked (D27: Docling), born-digital only (D30). P3 schema still v0.3.0, not v1 (gate: D28).**
+
+Nothing was blocked on the human as of 2026-11-21 — the three open calls (v1 test size,
+BSE, OCR scope) are now D28/D29/D30.
 
 Everything is planning and scaffolding — no model training has started, and nothing has
 been published. There is no corpus yet, only three sample documents.
 
 | Phase | State |
 |---|---|
-| P0 Planning | **done** — D1–D27 |
-| P1 Corpus snapshot | **in progress.** SEBI adapter implemented (`parse_listing`/`parse_detail`/`discover`) + 7 tests; `01_snapshot.py fetch` works end-to-end. BSE edge-blocked (403), NSE URL pending. Full crawl not yet run |
-| P2 Parsing | **unblocked.** Ingestion tool chosen (D27). Parser not yet built |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Still not v1 — convergence criterion not met |
+| P0 Planning | **done** — D1–D26 |
+| P1 Corpus snapshot | **in progress.** SEBI adapter implemented (`parse_listing`/`parse_detail`/`discover`) + 7 tests; `01_snapshot.py fetch` works end-to-end. **BSE dropped (D29)**; NSE unverified, must not be cracked. Full crawl not yet run |
+| P2 Parsing | **unblocked.** Ingestion tool chosen (D27). **Born-digital only, no OCR fallback (D30).** Parser not yet built |
+| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
@@ -38,7 +41,7 @@ been published. There is no corpus yet, only three sample documents.
 
 ```
 docs/status.md                          <- you are here
-docs/roadmap.md                         D1–D27, open items, risks, kill criteria
+docs/roadmap.md                         D1–D30, open items, risks, kill criteria
 docs/schema/README.md                   versioning rules
 docs/schema/v0/drhp.py                  superseded draft + the 6 REVIEW questions
 docs/schema/v0/FINDINGS-jsw-cement.md   W1–W11 decisions, page-by-page walkthrough
@@ -64,34 +67,97 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Run the SEBI snapshot** — `01_snapshot.py fetch --adapter sebi`, starting with a
+1. **Teach the manifest about D30 before crawling** — `DocumentRecord` needs
+   born-digital-vs-scanned and an exclusion record (`excluded_reason`), or the snapshot
+   will produce a manifest that cannot express the decision and the exclusion rate will
+   be invisible. Retirement of the `BSEAdapter` stub (D29) belongs in the same change so
+   nothing points at a dropped source.
+2. **Run the SEBI snapshot** — `01_snapshot.py fetch --adapter sebi`, starting with a
    small slice, then scale up. Add the date-range filter (`fromDate`/`toDate` in the
    AJAX form) to reach historical (pre-2024) filings rather than paging from newest.
-2. **Fill `page_count`** in the manifest at snapshot time (PyMuPDF is already present).
-3. Later: BSE (edge-blocked, needs a route) and NSE (URL discovery), then the OCR
-   fallback benchmark on scanned pages (D27).
+   This crawl is also the **open question under D29**: whether SEBI's 2,290 DRHP records
+   are the complete historical set (if not, D29 needs reopening deliberately).
+3. **Fill `page_count`** in the manifest at snapshot time (PyMuPDF is already present).
+4. Then P2 parsing with Docling; D30's exclusion rate is the number to watch early.
 
 ## Needs the human
 
-- Decision on how many documents the P2 parse must clear before the schema can be
-  called v1 — currently "20 documents" per roadmap P2, which is my number, not yours.
-  (`HF_TOKEN` is now confirmed working — cross-check and the VLM benchmark both ran.)
+**Nothing right now.** All three open calls were closed on 2026-11-21:
+
+- **v1 test size → D28: 20 hand-checked, stratified documents, last ~4 unseen.**
+- **BSE → D29: dropped.** Sources are SEBI + issuer + lead-manager only. NSE is
+  unverified and subject to the same conduct rule — do not defeat an anti-bot control.
+- **OCR → D30: fallback descoped, v1 is born-digital-only.** Documents without a text
+  layer are excluded and *recorded as excluded*.
+
+Re-escalate if D30's exclusion rate turns out material (it would mean a corpus
+survivorship-biased toward recent filings, and D30 would be the wrong call), or if the
+D29 crawl exposes a real gap against the ~2,000 target.
 
 ## Do not treat as settled
 
+- **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
+  Nothing in v1 may claim scanned-page handling.
+- **D30 is falsifiable and should be falsified early.** If the born-digital exclusion
+  rate is material, the corpus is survivorship-biased toward recent filings and D30 is
+  the wrong call. The exclusion count is therefore a first-class P1 output, not a note.
 - **C1 (risk taxonomy) is judged from n=3.** The claim that risk-factor grouping is
   issuer-specific could be wrong; three documents cannot establish a corpus-wide fact.
-  Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`.
-- Nothing is v1. `SCHEMA_VERSION = "0.3.0"` and it means it. The promotion bar is
-  convergence: a new, unread, stratified document must force zero schema changes.
+  Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`. D28 now says the
+  string that closes this is 20 documents with the last ~4 unseen.
+- **D29's "2,290 is enough" is DERIVED, not observed** — it assumes those records are the
+  complete historical set. The date-range crawl either confirms it or reopens D29.
 - `docs/roadmap.md` §2 token estimate (~545k/document) comes from three documents.
-- **The D27 "Docling is enough" claim is born-digital-only** (n=10, all three sample
-  docs are born-digital). The OCR fallback path was not benchmarked — no scanned pages
-  in the sample set. P1 must record born-digital-vs-scanned before this generalises.
 
 ---
 
 # Session log (newest first)
+
+## Session 4 — 2026-11-21
+
+**Goal:** resolve the three human-blocked items left open by session 3.
+
+**Done — three decisions, all human-owned, now locked**
+- **D28 — schema v1 gate: 20 hand-checked documents**, stratified (≥2 financial
+  services, ≥2 OFS-heavy, ≥2 pre-2019 with ≥1 pre-2013, spread across manufacturing /
+  services / infra / pharma) with the **final ~4 unseen before parsing**. The count was
+  previously *my* number; it is now the human's and is binding. The unseen clause is the
+  part that makes convergence a test rather than a ritual.
+- **D29 — BSE dropped.** Akamai-403'd on page and API; the only routes past it defeat an
+  anti-bot control, which `AGENTS.md` and D4 do not license. Coverage cost ≈ 0 because
+  SEBI hosts the DRHP and its listing paginated to 2,290 records. **Precedent recorded:**
+  the same conduct rule binds NSE. This narrows D4's source list — D4's table row was
+  edited to say so rather than leaving a contradiction behind.
+- **D30 — v1 is born-digital-only; the OCR fallback is descoped.** Rasterising our own
+  PDFs would have produced a number evidencing nothing (no skew/noise/degradation).
+  Binding consequence: documents with no usable text layer are **excluded and recorded
+  as excluded with a reason**, never best-effort OCR'd. D27 was amended in place with a
+  pointer to D30 instead of being silently rewritten.
+
+**Consequent edits**
+- `docs/roadmap.md`: D28 strata closed; D29/D30 added; D4 source list narrowed; P1/P2
+  phase rows and exit criteria updated (P2 exit now "born-digital, stratified, last ~4
+  unseen, zero schema changes"); §5 P1 bullet list gains the exclusion record and the
+  born-digital field; §9 checklist marks the VLM choice done and the OCR threshold moot.
+
+**Got wrong / flagged (the error pattern to inherit)**
+1. **"Reserved for later" in a decision table reads as a capability.** D27 said the VLM
+   fallback was "reserved" for pages without a text layer; three sessions later it had
+   never been benchmarked, yet the roadmap implied the capability existed. Lesson: a
+   decision row must state whether the thing is *built*, *planned*, or *unmeasured*, or
+   it will be read as done. This is exactly what D30 now fixes.
+2. **A blocking question sat in `status.md` unsimplified for three sessions.** "How many
+   documents?" was phrased as an open musing rather than a numbered ask, so it never got
+   answered and gated P3 the whole time. Lesson: escalate decisions as explicit
+   yes/no-with-a-number, not as observations about what is unsettled.
+3. **D29's "2,290 is enough" is DERIVED, not OBSERVED.** It assumes SEBI's listing is the
+   complete historical set. I have not verified that; the date-range crawl must.
+
+**Open / next**
+- Implement D30 in the manifest (`born_digital` + `excluded_reason` on `DocumentRecord`)
+  and retire the `BSEAdapter` stub **before** the crawl, so the snapshot cannot quietly
+  produce a manifest that fails to express the decision.
+- Then the SEBI date-range crawl — which doubles as the D29 verification.
 
 ## Session 3 (cont.) — 2026-11-20
 
