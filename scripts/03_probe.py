@@ -105,9 +105,7 @@ def risk_structure(pages: list[str], start: int, end: int) -> dict[str, object]:
     return {
         "groups": groups,
         "max_ordinal": max(numbers) if numbers else 0,
-        "ordinal_resets": sum(
-            1 for a, b in zip(numbers, numbers[1:]) if b == 1 and a != 1
-        ),
+        "ordinal_resets": sum(1 for a, b in zip(numbers, numbers[1:]) if b == 1 and a != 1),
     }
 
 
@@ -136,7 +134,9 @@ def probe(pdf: Path) -> dict[str, object]:
         section_openers = [
             i + 1
             for i, page in enumerate(pages)
-            if re.search(r"^\s*SECTION\s+[IVXL]+\s*[-–—]", "\n".join(page.splitlines()[:4]), re.I | re.M)
+            if re.search(
+                r"^\s*SECTION\s+[IVXL]+\s*[-–—]", "\n".join(page.splitlines()[:4]), re.I | re.M
+            )
         ]
         later = sorted(
             {p for hits in chapters.values() for p in hits if p > start}
@@ -147,17 +147,11 @@ def probe(pdf: Path) -> dict[str, object]:
         result["risk_structure"] = risk_structure(pages, start, end)
 
     # Placeholder inventory.
-    result["placeholders"] = {
-        p: text.count(p) for p in PLACEHOLDER_PATTERNS if text.count(p)
-    }
-    result["placeholder_total"] = sum(
-        v for k, v in result["placeholders"].items() if k != "[ ]"
-    )
+    result["placeholders"] = {p: text.count(p) for p in PLACEHOLDER_PATTERNS if text.count(p)}
+    result["placeholder_total"] = sum(v for k, v in result["placeholders"].items() if k != "[ ]")
 
     # Unit and sign conventions actually present.
-    result["counts"] = {
-        name: len(re.findall(pat, text)) for name, pat in SIGN_PATTERNS.items()
-    }
+    result["counts"] = {name: len(re.findall(pat, text)) for name, pat in SIGN_PATTERNS.items()}
 
     # Mixed units in one table is a real hazard; report both.
     result["uses_million"] = result["counts"]["rupee_million"] > 0
@@ -165,8 +159,14 @@ def probe(pdf: Path) -> dict[str, object]:
 
     # Cheap signal for "is this a financial-services issuer".
     fs_terms = [
-        "non-banking financial", "NBFC", "insurance", "banking", "loan book",
-        "gross non-performing", "capital adequacy", "Tier I",
+        "non-banking financial",
+        "NBFC",
+        "insurance",
+        "banking",
+        "loan book",
+        "gross non-performing",
+        "capital adequacy",
+        "Tier I",
     ]
     lowered = text.lower()
     result["financial_services_markers"] = [t for t in fs_terms if t.lower() in lowered]

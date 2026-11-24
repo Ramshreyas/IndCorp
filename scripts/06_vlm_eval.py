@@ -98,9 +98,7 @@ def main() -> None:
                 "spurious": spurious,
                 "missing": missing[:40],
             }
-            print(
-                f"{page['id']:30s} {tool:8s} {recall:7.3f} {len(spurious):8d} {n_rows:5d}"
-            )
+            print(f"{page['id']:30s} {tool:8s} {recall:7.3f} {len(spurious):8d} {n_rows:5d}")
             if spurious:
                 print(f"    SPURIOUS: {spurious[:8]}")
             if missing and recall < 0.95:

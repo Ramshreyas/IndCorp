@@ -107,3 +107,39 @@ def test_short_page_falls_below_the_threshold():
     _, layer, notes = probe_pdf(_pdf("E" * 5))
     assert layer.value == "absent"
     assert any("text_layer:1/1" in n for n in notes)
+
+
+def test_pending_retries_selects_only_failed_downloads_with_a_url():
+    """The retry pass must not re-fetch exclusions that are decisions, not accidents.
+
+    A `no_text_layer` document was downloaded successfully and set aside on purpose;
+    retrying it forever would be busywork. A `fetch_failed` row with no URL cannot be
+    retried at all.
+    """
+    from indcorp.ingest.manifest import DocumentRecord, ExclusionReason, Manifest, TextLayer
+
+    m = Manifest()
+    m.add(
+        DocumentRecord(
+            doc_id="failed_with_url",
+            source_url="https://example.test/a.pdf",
+            excluded_reason=ExclusionReason.FETCH_FAILED,
+        )
+    )
+    m.add(
+        DocumentRecord(
+            doc_id="failed_no_url",
+            excluded_reason=ExclusionReason.FETCH_FAILED,
+        )
+    )
+    m.add(
+        DocumentRecord(
+            doc_id="scanned_deliberately",
+            source_url="https://example.test/b.pdf",
+            text_layer=TextLayer.ABSENT,
+            excluded_reason=ExclusionReason.NO_TEXT_LAYER,
+        )
+    )
+    m.add(DocumentRecord(doc_id="fine", source_url="https://example.test/c.pdf"))
+
+    assert [r.doc_id for r in snapshot.pending_retries(m)] == ["failed_with_url"]

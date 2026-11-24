@@ -49,6 +49,14 @@ def _adapter_ready(cls: type) -> bool:
     return bool(getattr(cls, "implemented", False))
 
 
+def pending_retries(manifest: Manifest) -> list[DocumentRecord]:
+    """Records worth a second fetch attempt: failed downloads that have a URL."""
+    return sorted(
+        (r for r in manifest if r.excluded_reason is ExclusionReason.FETCH_FAILED and r.source_url),
+        key=lambda r: r.doc_id,
+    )
+
+
 def probe_pdf(body: bytes) -> tuple[int, TextLayer, list[str]]:
     """Return (page_count, text_layer, notes) for a PDF.
 
@@ -309,6 +317,83 @@ def fetch(
     console.print(
         f"manifest: {stats['documents']} records, {stats['in_corpus']} in corpus, "
         f"{stats['excluded']} excluded ({stats['exclusion_rate']:.1%}) -> {out}"
+    )
+
+
+@app.command()
+def retry(
+    manifest_path: Path = typer.Option(Path("data/manifest.jsonl"), "--manifest"),
+    delay: float = typer.Option(1.5, help="Seconds between requests to one host."),
+    limit: int = typer.Option(0, help="Max records to retry; 0 means all."),
+) -> None:
+    """Re-fetch documents recorded as `fetch_failed`.
+
+    A transport blip during a long crawl records a failure and moves on — deliberately,
+    since waiting is worse than returning. This is the other half: a cheap, targeted
+    second pass over just those URLs, rather than re-paging whole years.
+    """
+    manifest = Manifest.load(manifest_path)
+    pending = pending_retries(manifest)
+    if limit:
+        pending = pending[:limit]
+
+    if not pending:
+        console.print("nothing to retry")
+        return
+    console.print(f"retrying {len(pending)} record(s)")
+
+    recovered = 0
+    with PoliteFetcher(delay_s=delay) as fetcher:
+        for rec in pending:
+            try:
+                result = fetcher.fetch(rec.source_url, force=True)
+            except Exception as exc:
+                console.print(f"[red]-[/red] {rec.doc_id} still failing: {type(exc).__name__}")
+                continue
+            if not result.ok:
+                console.print(f"[red]-[/red] {rec.doc_id} HTTP {result.status}")
+                continue
+
+            page_count, text_layer, probe_notes = probe_pdf(result.body)
+            excluded = (
+                ExclusionReason.NO_TEXT_LAYER
+                if text_layer is TextLayer.ABSENT
+                else ExclusionReason.UNREADABLE
+                if page_count == 0
+                else None
+            )
+            rel = rec.local_path or str(Path("archive") / rec.issuer_slug / f"{rec.doc_id}.pdf")
+            target = Path("data") / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(result.body)
+
+            kept = [n for n in rec.notes if not n.startswith("fetch_error:")]
+            manifest.add(
+                rec.model_copy(
+                    update={
+                        "http_status": result.status,
+                        "sha256": result.sha256,
+                        "size_bytes": len(result.body),
+                        "page_count": page_count,
+                        "text_layer": text_layer,
+                        "excluded_reason": excluded,
+                        "local_path": rel,
+                        "content_type": result.content_type,
+                        "notes": kept + probe_notes,
+                    }
+                )
+            )
+            manifest.save(manifest_path)
+            recovered += 1
+            console.print(
+                f"[green]+[/green] {rec.doc_id} recovered ({page_count}pp, {text_layer.value})"
+            )
+
+    manifest.save(manifest_path)
+    stats = manifest.stats()
+    console.print(
+        f"recovered {recovered}/{len(pending)}; {stats['in_corpus']} in corpus, "
+        f"{stats['excluded']} excluded -> {manifest_path}"
     )
 
 

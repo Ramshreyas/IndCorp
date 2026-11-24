@@ -253,14 +253,21 @@ def main(
                 if tool == "docling":
                     md, meta = run_docling(page)
                 elif tool == "qwen":
-                    md, meta = run_qwen(client, page, resolved_model, max_tokens, temperature, route)
+                    md, meta = run_qwen(
+                        client, page, resolved_model, max_tokens, temperature, route
+                    )
                 else:
                     md, meta = run_olmocr(client, page, max_tokens)
                 (out_dir / f"{page['id']}.md").write_text(md)
                 status = "ok"
                 error = ""
             except Exception as exc:
-                md, meta, status, error = "", {"latency_s": round(time.monotonic() - started, 2)}, "error", str(exc)[:400]
+                md, meta, status, error = (
+                    "",
+                    {"latency_s": round(time.monotonic() - started, 2)},
+                    "error",
+                    str(exc)[:400],
+                )
 
             row = {
                 "run_id": run_id,
@@ -277,7 +284,9 @@ def main(
             log.flush()
             tag = "OK" if status == "ok" else "ERROR"
             extra = f" ({meta.get('completion_tokens', '')} tok, {meta.get('latency_s', '')}s)"
-            typer.echo(f"  [{tag}] {page['id']} {len(md)} chars{extra if status == 'ok' else ''} {error}")
+            typer.echo(
+                f"  [{tag}] {page['id']} {len(md)} chars{extra if status == 'ok' else ''} {error}"
+            )
 
     typer.echo(f"\noutput: {out_dir}/ · log: {log_path}")
 
