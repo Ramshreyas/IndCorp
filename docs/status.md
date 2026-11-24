@@ -71,14 +71,18 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Full SEBI crawl 2005–2025, no `--limit`** — ~2,290 listing rows, multi-hour, resumable
-   (fetch cache + sha256 dedupe). Fills the unsampled years and is the only real answer to
-   D29's completeness question. Run it in narrow windows: a `--limit` inside a wide window
-   only samples its newest end.
-2. **Retry `mtar-technologies-limited_2020-12-21`** — the one remaining `fetch_failed`.
-3. Then P2 parsing with Docling. Two known-good cases from the crawl:
-   `wog-technologies-limited` (18 text-free pages of 504 — the `partial` case) and the
-   Aarvee 3-page addendum (short-document edge case).
+1. **A full SEBI crawl is RUNNING in the background** (started 2026-11-24 10:10Z), one
+   calendar year at a time via `scripts/sebi_full_crawl.sh`, writing to
+   `data/manifest.jsonl` and logging to `runs/2026-11-24-sebi-full-crawl/crawl.log`.
+   Check progress: `tail -f runs/2026-11-24-sebi-full-crawl/crawl.log` or
+   `.venv/bin/python scripts/01_snapshot.py stats --manifest data/manifest.jsonl`.
+   If it dies (machine sleep, network), just re-run the same script — per-year windows
+   and sha256 dedupe make it idempotent. Expected: several hours; ~2,290 listing rows.
+   **Do not start a second crawl concurrently** — that is two guests arriving at once.
+2. **Retry `mtar-technologies-limited_2020-12-21`** — the one known `fetch_failed`
+   (it will happen automatically when the 2020 year is re-crawled).
+3. Then P2 parsing with Docling. Two known-good cases: `wog-technologies-limited`
+   (18 text-free pages of 504 — the `partial` case) and the Aarvee 3-page addendum.
 4. **Do not evaluate anything in the 2025 window** until a release candidate exists —
    AGENTS.md rule 3. Downloading was fine; scoring is not.
 
