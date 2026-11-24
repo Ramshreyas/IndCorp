@@ -214,3 +214,41 @@ def test_public_notice_and_advertisement_are_not_offer_documents() -> None:
         "Emaar MGF Land Limited - Public Issue Revised Issue Advertisement",
     ):
         assert _out_of_scope_reason(title) == "not_an_offer_document"
+
+
+# -- inverted listing labels (2026-11-24) ------------------------------------
+# Six records in the live manifest had an empty issuer name. Cause: these labels put
+# the issuer AFTER the marker, so cutting at the marker returns ''. The consequence was
+# not cosmetic — doc_id became `_2022-11-07_drhp_v1`, which collides across issuers
+# filing on the same day and aborts a crawl with a doc_id-clash error.
+
+
+def test_issuer_after_the_marker_is_recovered() -> None:
+    assert _extract_issuer("DRHP of SBFC FINANCE LIMITED") == "SBFC FINANCE LIMITED"
+    assert (
+        _extract_issuer("Addendum to DRHP of Fusion Micro Finance Limited")
+        == "Fusion Micro Finance Limited"
+    )
+    assert _extract_issuer("DRHP of Navi Technologies Limited") == "Navi Technologies Limited"
+
+
+def test_normal_label_shape_is_unchanged() -> None:
+    assert _extract_issuer("Brainbees Solutions Limited - DRHP") == "Brainbees Solutions Limited"
+    assert (
+        _extract_issuer("Arohan Financial Services Limited - Addendum to DRHP")
+        == "Arohan Financial Services Limited"
+    )
+
+
+def test_two_issuers_same_day_do_not_collide() -> None:
+    """The real consequence: identical dates used to produce identical doc_ids."""
+    from indcorp.ingest.manifest import DocumentRecord
+
+    a, _ = DocumentRecord.build_identity(
+        _extract_issuer("DRHP of SBFC FINANCE LIMITED"), date(2022, 11, 7), DocType.DRHP
+    )
+    b, _ = DocumentRecord.build_identity(
+        _extract_issuer("DRHP of Navi Technologies Limited"), date(2022, 11, 7), DocType.DRHP
+    )
+    assert a != b
+    assert not a.startswith("_")

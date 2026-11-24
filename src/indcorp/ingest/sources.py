@@ -561,11 +561,29 @@ def _infer_doc_type(title: str) -> DocType:
 
 
 def _extract_issuer(title: str) -> str:
-    """Take the title up to the first doc-type marker, then strip separators."""
+    """Take the title up to the first doc-type marker, then strip separators.
+
+    Some listing labels invert that: `DRHP of SBFC FINANCE LIMITED` puts the issuer
+    *after* the marker, so cutting at the marker leaves nothing. That yielded an empty
+    issuer, an empty slug and a doc_id of `_2022-11-07_drhp_v1` — which collides across
+    issuers filing on the same day and would abort a crawl with a doc_id-clash error.
+    When the prefix is empty or degenerate, fall back to what follows ' of '.
+    """
     low = title.lower()
     cut = len(title)
     for marker, _ in _DOC_MARKERS:
         i = low.find(marker)
         if i >= 0:
             cut = min(cut, i)
-    return re.sub(r"[\s_\-\u2013\u2014]+", " ", title[:cut]).strip(" -_\u2013\u2014").strip()
+    name = _normalise_name(title[:cut])
+    if len(name) >= 4:
+        return name
+
+    m = re.search(r"\b(?:of|for)\s+(.+)$", title, re.I)
+    if m:
+        return _normalise_name(m.group(1))
+    return name
+
+
+def _normalise_name(text: str) -> str:
+    return re.sub(r"[\s_\-\u2013\u2014]+", " ", text).strip(" -_\u2013\u2014").strip()
