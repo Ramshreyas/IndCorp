@@ -13,6 +13,7 @@ AGENTS.md, "Status". Running it today tells you so rather than half-working.
 from __future__ import annotations
 
 import sys
+from datetime import date
 from pathlib import Path
 
 import typer
@@ -22,10 +23,15 @@ from rich.table import Table
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from indcorp.ingest import DocType, DocumentRecord, Manifest, PoliteFetcher
+from indcorp.ingest.manifest import ExclusionReason, TextLayer
 from indcorp.ingest.sources import ADAPTERS
 
 app = typer.Typer(add_completion=False, help=__doc__)
 console = Console()
+
+# A page below this many characters is treated as having no usable text layer. Scanned
+# pages yield ~0; a born-digital page with a single small table still clears this.
+MIN_TEXT_CHARS_PER_PAGE = 25
 
 
 def _adapter_ready(cls: type) -> bool:
@@ -33,12 +39,53 @@ def _adapter_ready(cls: type) -> bool:
     return bool(getattr(cls, "implemented", False))
 
 
+def probe_pdf(body: bytes) -> tuple[int, TextLayer, list[str]]:
+    """Return (page_count, text_layer, notes) for a PDF.
+
+    D30 makes this load-bearing: v1 has no OCR path, so the verdict here decides whether
+    a document may enter the corpus at all. The raw evidence (how many pages fell below
+    the threshold) goes into `notes` so the call is auditable rather than a bare label.
+    """
+    import pymupdf
+
+    try:
+        doc = pymupdf.open(stream=body, filetype="pdf")
+    except Exception as exc:  # corrupt / not really a PDF
+        return 0, TextLayer.UNKNOWN, [f"pdf_unopenable:{type(exc).__name__}:{exc}"]
+
+    try:
+        pages = doc.page_count
+        if pages == 0:
+            return 0, TextLayer.UNKNOWN, ["pdf_zero_pages"]
+        sparse = 0
+        for page in doc:
+            text = (page.get_text("text") or "").strip()
+            if len(text) < MIN_TEXT_CHARS_PER_PAGE:
+                sparse += 1
+
+        if sparse == pages:
+            layer = TextLayer.ABSENT
+        elif sparse:
+            layer = TextLayer.PARTIAL
+        else:
+            layer = TextLayer.BORN_DIGITAL
+        return (
+            pages,
+            layer,
+            [f"text_layer:{sparse}/{pages} pages < {MIN_TEXT_CHARS_PER_PAGE} chars"],
+        )
+    finally:
+        doc.close()
+
+
 @app.command()
 def adapters() -> None:
     """List registered source adapters and whether they are implemented."""
     table = Table("adapter", "index url", "status")
     for name, cls in ADAPTERS.items():
-        table.add_row(name, cls.index_url, "ready" if _adapter_ready(cls) else "stub (verify at P1)")
+        table.add_row(
+            name, cls.index_url, "ready" if _adapter_ready(cls) else "stub (verify at P1)"
+        )
     console.print(table)
 
 
@@ -48,30 +95,115 @@ def fetch(
     out: Path = typer.Option(Path("data/manifest.jsonl"), help="Manifest output path."),
     limit: int = typer.Option(5, help="Max documents to fetch in this run."),
     delay: float = typer.Option(2.0, help="Seconds between requests to one host."),
+    from_date: str = typer.Option("", help="Earliest filing date, YYYY-MM-DD."),
+    to_date: str = typer.Option("", help="Latest filing date, YYYY-MM-DD."),
 ) -> None:
-    """Discover and download documents, appending to the manifest."""
+    """Discover and download documents, appending to the manifest.
+
+    Documents with no text layer are recorded as excluded, not skipped (D30) — the
+    exclusion rate is the number that decides whether born-digital-only was the right
+    call, so it has to be visible.
+    """
     if adapter not in ADAPTERS:
         raise typer.BadParameter(f"unknown adapter {adapter!r}; have {sorted(ADAPTERS)}")
 
+    try:
+        lo = date.fromisoformat(from_date) if from_date else None
+        hi = date.fromisoformat(to_date) if to_date else None
+    except ValueError as exc:
+        raise typer.BadParameter(f"dates must be YYYY-MM-DD: {exc}") from exc
+    if lo and hi and lo > hi:
+        raise typer.BadParameter("--from-date is after --to-date")
+
     manifest = Manifest.load(out)
+    outside_range = 0
+
+    def on_event(kind: str, payload: dict[str, object]) -> None:
+        nonlocal outside_range
+        if kind == "row_outside_range":
+            outside_range += 1
+        elif kind == "discovery_summary":
+            outside_range = int(payload.get("rows_outside_range") or 0)  # type: ignore[arg-type]
+        elif kind == "paged_past_from_date":
+            console.print(
+                f"[dim]paged past {from_date} on smid={payload['smid']} — stopping that list[/dim]"
+            )
+
     with PoliteFetcher(delay_s=delay) as fetcher:
         cls = ADAPTERS[adapter]
         try:
-            candidates = cls().discover(max_entries=limit)  # type: ignore[call-arg]
+            candidates = cls().discover(  # type: ignore[call-arg]
+                max_entries=limit,
+                from_date=lo,
+                to_date=hi,
+                on_event=on_event,
+            )
         except NotImplementedError as exc:
             console.print(f"[yellow]{adapter} adapter is a stub:[/yellow] {exc}")
             console.print("Confirm the live page shape first — see AGENTS.md Status.")
             raise typer.Exit(code=2) from exc
 
         for cand in candidates:
-            result = fetcher.fetch(cand.url)
             doc_id, slug = DocumentRecord.build_identity(
                 cand.issuer_name, cand.filing_date, cand.doc_type
             )
             rel = Path("archive") / slug / f"{doc_id}.pdf"
             target = Path("data") / rel
+
+            try:
+                result = fetcher.fetch(cand.url)
+            except Exception as exc:  # network / robots — a fact worth recording
+                manifest.add(
+                    DocumentRecord(
+                        doc_id=doc_id,
+                        issuer_name=cand.issuer_name,
+                        issuer_slug=slug,
+                        doc_type=cand.doc_type
+                        if cand.doc_type != DocType.UNKNOWN
+                        else DocType.DRHP,
+                        filing_date=cand.filing_date,
+                        source_url=cand.url,
+                        source_site=cand.source_site,
+                        excluded_reason=ExclusionReason.FETCH_FAILED,
+                        notes=[f"fetch_error:{type(exc).__name__}:{exc}"],
+                    )
+                )
+                console.print(f"[red]-[/red] {doc_id} fetch failed: {type(exc).__name__}")
+                continue
+
+            if not result.ok():
+                manifest.add(
+                    DocumentRecord(
+                        doc_id=doc_id,
+                        issuer_name=cand.issuer_name,
+                        issuer_slug=slug,
+                        doc_type=cand.doc_type
+                        if cand.doc_type != DocType.UNKNOWN
+                        else DocType.DRHP,
+                        filing_date=cand.filing_date,
+                        source_url=cand.url,
+                        source_site=cand.source_site,
+                        http_status=result.status,
+                        excluded_reason=ExclusionReason.FETCH_FAILED,
+                        notes=[f"http_status:{result.status}"],
+                    )
+                )
+                console.print(f"[red]-[/red] {doc_id} HTTP {result.status}")
+                continue
+
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(result.body)
+            page_count, text_layer, probe_notes = probe_pdf(result.body)
+            notes = [f"listing_label:{cand.listing_label}"] if cand.listing_label else []
+            notes.extend(probe_notes)
+
+            # D30: no OCR path, so a document without a text layer is recorded as
+            # excluded. It keeps its bytes and hash — the fact that it exists is data.
+            excluded = None
+            if text_layer is TextLayer.ABSENT:
+                excluded = ExclusionReason.NO_TEXT_LAYER
+            elif page_count == 0:
+                excluded = ExclusionReason.UNREADABLE
 
             manifest.add(
                 DocumentRecord(
@@ -85,14 +217,37 @@ def fetch(
                     http_status=result.status,
                     sha256=result.sha256,
                     size_bytes=len(result.body),
+                    page_count=page_count,
+                    text_layer=text_layer,
+                    excluded_reason=excluded,
                     local_path=str(rel),
                     content_type=result.content_type,
+                    notes=notes,
                 )
             )
-            console.print(f"[green]+[/green] {doc_id} ({result.size_kb} KB)")
+            if excluded:
+                console.print(
+                    f"[yellow]~[/yellow] {doc_id} excluded ({excluded.value}), "
+                    f"{page_count}pp, {text_layer.value}"
+                )
+            else:
+                console.print(
+                    f"[green]+[/green] {doc_id} ({result.size_kb} KB, {page_count}pp, "
+                    f"{text_layer.value})"
+                )
 
     manifest.save(out)
-    console.print(f"manifest: {len(manifest)} documents -> {out}")
+    if outside_range:
+        console.print(
+            f"[yellow]warning:[/yellow] {outside_range} listing rows fell outside the "
+            "requested window and were filtered locally — the server is not honouring "
+            "fromDate/toDate (format unverified), so the local filter is the authority."
+        )
+    stats = manifest.stats()
+    console.print(
+        f"manifest: {stats['documents']} records, {stats['in_corpus']} in corpus, "
+        f"{stats['excluded']} excluded ({stats['exclusion_rate']:.1%}) -> {out}"
+    )
 
 
 @app.command()

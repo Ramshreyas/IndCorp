@@ -39,7 +39,7 @@ NSE blocks the same way, the same rule applies; it does not get cracked either.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import ClassVar
@@ -129,7 +129,12 @@ class SEBIAdapter(SourceAdapter):
     SUB_LISTS: ClassVar[dict[int, tuple[DocType, str, str, str]]] = {
         10: (DocType.DRHP, "Filings", "Public Issues", "Draft Offer Documents filed with SEBI"),
         11: (DocType.RHP, "Filings", "Public Issues", "Red Herring Documents filed with ROC"),
-        12: (DocType.PROSPECTUS, "Filings", "Public Issues", "Final Offer Documents filed with ROC"),
+        12: (
+            DocType.PROSPECTUS,
+            "Filings",
+            "Public Issues",
+            "Final Offer Documents filed with ROC",
+        ),
         78: (DocType.UNKNOWN, "Filings", "Public Issues", "Other Documents"),
     }
 
@@ -185,6 +190,9 @@ class SEBIAdapter(SourceAdapter):
         max_entries: int | None = None,
         smids: Sequence[int] = (10,),
         delay_s: float = 1.0,
+        from_date: date | None = None,
+        to_date: date | None = None,
+        on_event: Callable[[str, dict[str, object]], None] | None = None,
     ) -> Iterator[Candidate]:
         """Yield Candidates from the SEBI sub-listings, oldest-first within a page.
 
@@ -192,8 +200,17 @@ class SEBIAdapter(SourceAdapter):
         does not carry a direct PDF link, fetches the detail page to resolve it.
         Every listing row may produce two candidates: the main filing and, when
         present, the embedded abridged-prospectus PDF.
+
+        `from_date`/`to_date` are applied **twice**, deliberately: sent to the server
+        in the AJAX form (so a filter respecting server saves us 90+ pages) *and*
+        re-applied locally. The server-side format is unverified, so the local pass is
+        the authority and any row that survives it outside the requested window is
+        reported through `on_event("row_outside_range", ...)`. That count is how we find
+        out the server ignored the filter instead of quietly believing it worked.
         """
         yielded = 0
+        rows = 0
+        outside = 0
         with httpx.Client(
             headers={"User-Agent": USER_AGENT, "X-Requested-With": "XMLHttpRequest"},
             timeout=60.0,
@@ -203,28 +220,79 @@ class SEBIAdapter(SourceAdapter):
                 base_dt, s_text, ss_text, sm_text = self.SUB_LISTS[smid]
                 page = 0
                 while True:
-                    payload = self._fetch_listing_page(client, smid, page, s_text, ss_text, sm_text)
+                    payload = self._fetch_listing_page(
+                        client,
+                        smid,
+                        page,
+                        s_text,
+                        ss_text,
+                        sm_text,
+                        from_date=from_date,
+                        to_date=to_date,
+                    )
                     entries = self.parse_listing(payload)
                     if not entries:
                         break
+                    rows += len(entries)
+
+                    # An entire page older than the window means we have paged past
+                    # the bottom of it — stop instead of crawling to the end of time.
+                    if from_date is not None and all(
+                        e.filing_date is not None and e.filing_date < from_date for e in entries
+                    ):
+                        if on_event:
+                            on_event("paged_past_from_date", {"smid": smid, "page": page})
+                        break
+
                     for entry in entries:
+                        if not _in_window(entry.filing_date, from_date, to_date):
+                            outside += 1
+                            if on_event:
+                                on_event(
+                                    "row_outside_range",
+                                    {
+                                        "smid": smid,
+                                        "page": page,
+                                        "filing_date": entry.filing_date,
+                                        "title": entry.title,
+                                    },
+                                )
+                            continue
                         for cand in self._entry_candidates(entry, base_dt, client, delay_s):
                             yield cand
                             yielded += 1
                             if max_entries is not None and yielded >= max_entries:
+                                if on_event:
+                                    on_event(
+                                        "discovery_summary",
+                                        {"rows_scanned": rows, "rows_outside_range": outside},
+                                    )
                                 return
                     page += 1
 
+        if on_event:
+            on_event("discovery_summary", {"rows_scanned": rows, "rows_outside_range": outside})
+
     def _fetch_listing_page(
-        self, client: httpx.Client, smid: int, page: int, s_text: str, ss_text: str, sm_text: str
+        self,
+        client: httpx.Client,
+        smid: int,
+        page: int,
+        s_text: str,
+        ss_text: str,
+        sm_text: str,
+        from_date: date | None = None,
+        to_date: date | None = None,
     ) -> str:
 
         data = {
             "nextValue": str(page + 1),
             "next": "n",
             "search": "",
-            "fromDate": "",
-            "toDate": "",
+            # Format unverified — the local window filter in `discover` is the
+            # authority, and `row_outside_range` events tell us if this is ignored.
+            "fromDate": from_date.strftime(_SEBI_FORM_DATE) if from_date else "",
+            "toDate": to_date.strftime(_SEBI_FORM_DATE) if to_date else "",
             "fromYear": "",
             "toYear": "",
             "deptId": "",
@@ -328,6 +396,17 @@ ADAPTERS: dict[str, type[SourceAdapter]] = {
 # ---------------------------------------------------------------------------
 
 _SEBI_DATE = "%b %d, %Y"
+_SEBI_FORM_DATE = "%d-%m-%Y"  # unverified — see `_fetch_listing_page`
+
+
+def _in_window(d: date | None, from_date: date | None, to_date: date | None) -> bool:
+    """Local half of the date filter. An undated row is kept, not guessed at."""
+    if d is None:
+        return True
+    if from_date is not None and d < from_date:
+        return False
+    return not (to_date is not None and d > to_date)
+
 
 _DOC_MARKERS: list[tuple[str, DocType]] = [
     ("addendum to", DocType.ADDENDUM),

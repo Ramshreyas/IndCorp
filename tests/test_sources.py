@@ -15,6 +15,7 @@ from indcorp.ingest.manifest import DocType
 from indcorp.ingest.sources import (
     SEBIAdapter,
     _extract_issuer,
+    _in_window,
     _infer_doc_type,
     _parse_sebi_date,
     _split_title,
@@ -70,9 +71,17 @@ def test_infer_doc_type() -> None:
 
 
 def test_extract_issuer() -> None:
-    assert _extract_issuer("IL JIN ELECTRONICS (INDIA) LIMITED - DRHP") == "IL JIN ELECTRONICS (INDIA) LIMITED"
-    assert _extract_issuer("Chartered Speed Limited_Addendum to the DRHP") == "Chartered Speed Limited"
-    assert _extract_issuer("Sagar Defence Engineering Limited -UDRHP- I") == "Sagar Defence Engineering Limited"
+    assert (
+        _extract_issuer("IL JIN ELECTRONICS (INDIA) LIMITED - DRHP")
+        == "IL JIN ELECTRONICS (INDIA) LIMITED"
+    )
+    assert (
+        _extract_issuer("Chartered Speed Limited_Addendum to the DRHP") == "Chartered Speed Limited"
+    )
+    assert (
+        _extract_issuer("Sagar Defence Engineering Limited -UDRHP- I")
+        == "Sagar Defence Engineering Limited"
+    )
     assert _extract_issuer("Pentacle Consultants I Limited") == "Pentacle Consultants I Limited"
 
 
@@ -91,3 +100,18 @@ def test_split_title() -> None:
     assert _split_title("Arohan Financial Services Limited - Addendum to DRHP") == (
         "Arohan Financial Services Limited - Addendum to DRHP"
     )
+
+
+def test_date_window_is_applied_locally() -> None:
+    """The server-side fromDate/toDate format is unverified, so the local filter is
+    the authority. An undated row is kept rather than guessed at."""
+    lo, hi = date(2004, 1, 1), date(2023, 12, 31)
+    assert _in_window(date(2015, 6, 30), lo, hi) is True
+    assert _in_window(date(2003, 12, 31), lo, hi) is False
+    assert _in_window(date(2024, 1, 1), lo, hi) is False
+    assert _in_window(date(2004, 1, 1), lo, hi) is True  # inclusive
+    assert _in_window(date(2023, 12, 31), lo, hi) is True  # inclusive
+    assert _in_window(None, lo, hi) is True
+    assert _in_window(date(2015, 6, 30), None, None) is True
+    assert _in_window(date(2015, 6, 30), lo, None) is True
+    assert _in_window(date(2015, 6, 30), None, hi) is True
