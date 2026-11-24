@@ -20,17 +20,20 @@ Sources, in order of preference
 1. SEBI      https://www.sebi.gov.in/filings/public-issues.html
              Draft offer documents, RHP filed with ROC, final offer documents.
              Likely server-rendered with paged listings; needs verification.
-2. BSE       https://www.bseindia.com/markets/PublicIssues/IPODRHP
-             Often JSON-backed behind the page. Check for an XHR endpoint before
-             scraping DOM — it is both politer and more stable.
-3. NSE       Public issues section. Aggressive anti-bot; expect to need a session
-             warm-up and generous delays. Treat 403 as a signal to slow down, not to
-             rotate user agents.
-4. Issuer / lead-manager sites. Reg 26(1) requires hosting there too, which makes
+2. NSE       Public issues section. Aggressive anti-bot; expect to need a session
+             warm-up and generous delays. Treat 403 as a signal to stop, not to
+             rotate user agents. Unverified as of 2026-11-21.
+3. Issuer / lead-manager sites. Reg 26(1) requires hosting there too, which makes
    them a legitimate fallback when an exchange link has rotted.
 
 Explicitly out of scope (D4): Chittorgarh, Prime Database, Trendlyne, IPO Central,
 and any other aggregator.
+
+**BSE is out of scope (roadmap D29, 2026-11-21).** It edge-blocks at Akamai (403 on
+both the page and the API, browser UA included) and the only routes past that defeat an
+anti-bot control, which `AGENTS.md` and D4 do not license. The coverage cost is ~nil:
+SEBI hosts the same DRHPs. Do not add a BSE adapter back without reopening D29 — and if
+NSE blocks the same way, the same rule applies; it does not get cracked either.
 """
 
 from __future__ import annotations
@@ -290,26 +293,6 @@ class SEBIAdapter(SourceAdapter):
         return out
 
 
-class BSEAdapter(SourceAdapter):
-    """BSE IPO/DRHP listing.
-
-    Recon 2026-11-20: BSE edge-blocks at Akamai — `403 Access Denied` on both
-    `www.bseindia.com/markets/PublicIssues/IPODRHP` and
-    `api.bseindia.com/BseIndiaAPI/api/DRHPPub/getDRHPList` even with a browser UA.
-    Not implementable until a legitimate route (or the edge's cookie/JS challenge)
-    is understood. SEBI is the first-priority source and is sufficient to start.
-    """
-
-    site = SourceSite.BSE
-    index_url = "https://www.bseindia.com/markets/PublicIssues/IPODRHP"
-
-    def discover(self, *, max_entries: int | None = None) -> Iterator[Candidate]:
-        raise NotImplementedError("BSE edge-blocked (403) — see docstring.")
-
-    def parse_listing(self, payload: str) -> list[ListingEntry]:
-        raise NotImplementedError("BSE edge-blocked (403) — see docstring.")
-
-
 class NSEAdapter(SourceAdapter):
     """NSE public-issues section.
 
@@ -317,6 +300,10 @@ class NSEAdapter(SourceAdapter):
     404). NSE is documented as anti-bot heavy. Warm a session against the
     homepage, keep delays >= 3s, and treat 403/429 as 'stop', never 'retry
     harder'. Secondary to SEBI for the corpus.
+
+    Per D29 the conduct rule is the same as for BSE: if NSE blocks, it is dropped,
+    not cracked. Implementing this adapter is optional work, not a blocker — SEBI
+    alone covers the ~2,000-DRHP target.
     """
 
     site = SourceSite.NSE
@@ -331,7 +318,7 @@ class NSEAdapter(SourceAdapter):
 
 ADAPTERS: dict[str, type[SourceAdapter]] = {
     "sebi": SEBIAdapter,
-    "bse": BSEAdapter,
+    # No "bse": dropped by D29 (conduct, not coverage). SEBI supersedes it.
     "nse": NSEAdapter,
 }
 

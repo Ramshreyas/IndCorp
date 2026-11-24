@@ -20,7 +20,7 @@ from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class DocType(str, Enum):
@@ -37,10 +37,42 @@ class DocType(str, Enum):
 
 class SourceSite(str, Enum):
     SEBI = "sebi"
+    # BSE is kept for historical records only. It is **out of scope as a source**
+    # (roadmap D29, 2026-11-21): the edge 403s and the routes past it defeat an
+    # anti-bot control. Do not add a BSE adapter back without reopening D29.
     BSE = "bse"
     NSE = "nse"
     ISSUER = "issuer"
     LEAD_MANAGER = "lead_manager"
+
+
+class TextLayer(str, Enum):
+    """Whether a PDF carries extractable text (roadmap D30).
+
+    v1 is born-digital only: there is no OCR path, so a document whose text layer is
+    absent cannot enter the corpus at all. Recording this per document is what keeps
+    the exclusion rate visible instead of letting the corpus silently shrink.
+    """
+
+    BORN_DIGITAL = "born_digital"  # extractable text on essentially every page
+    PARTIAL = "partial"  # mixed scan — usable text, but some pages are images
+    ABSENT = "absent"  # image-only; excluded (D30)
+    UNKNOWN = "unknown"  # not yet probed
+
+
+class ExclusionReason(str, Enum):
+    """Why a document is *not* in the corpus. Excluded records stay in the manifest.
+
+    D30 requires the exclusion and its reason to be recorded — an unrecorded exclusion
+    is indistinguishable from a document that was never discovered.
+    """
+
+    NO_TEXT_LAYER = "no_text_layer"  # D30: image-only scan
+    FETCH_FAILED = "fetch_failed"  # dead link, 403, truncated download
+    NOT_AN_OFFER_DOCUMENT = "not_an_offer_document"  # addenda, notices, wrong type
+    DUPLICATE_OF_EXISTING = "duplicate_of_existing"  # same file, different listing row
+    OUT_OF_SCOPE = "out_of_scope"  # annual report, rating rationale, etc.
+    UNREADABLE = "unreadable"  # opens but renders nothing (corrupt)
 
 
 def slugify(text: str) -> str:
@@ -69,6 +101,15 @@ class DocumentRecord(BaseModel):
     sha256: str = ""
     size_bytes: int = Field(default=0, ge=0)
     page_count: int = Field(default=0, ge=0)
+    text_layer: TextLayer = Field(
+        default=TextLayer.UNKNOWN,
+        description="D30: born-digital vs scanned. ABSENT forces exclusion.",
+    )
+
+    # exclusion (D30) — a record with a reason is in the manifest but not the corpus
+    excluded_reason: ExclusionReason | None = Field(
+        default=None, description="Set when the document is recorded but not usable."
+    )
 
     # local archive (relative to data/)
     local_path: str = ""
@@ -83,6 +124,31 @@ class DocumentRecord(BaseModel):
         if v and (len(v) != 64 or any(c not in "0123456789abcdef" for c in v)):
             raise ValueError("sha256 must be 64 lowercase hex characters")
         return v
+
+    @model_validator(mode="after")
+    def _d30_no_ocr_path(self) -> DocumentRecord:
+        """Make D30 a contract, not a convention.
+
+        v1 has no OCR path, so a document with no text layer may not sit in the
+        corpus pretending to be parseable. The two directions are both errors: an
+        ABSENT layer that is not excluded, and an exclusion that claims no_text_layer
+        for a document that has text.
+        """
+        no_layer = self.text_layer is TextLayer.ABSENT
+        excluded_as_no_layer = self.excluded_reason is ExclusionReason.NO_TEXT_LAYER
+        if no_layer and not excluded_as_no_layer:
+            raise ValueError(
+                "D30: text_layer=absent must be excluded as no_text_layer — "
+                "v1 has no OCR path, so this document cannot enter the corpus"
+            )
+        if excluded_as_no_layer and not no_layer:
+            raise ValueError("excluded_reason=no_text_layer requires text_layer=absent")
+        return self
+
+    @property
+    def in_corpus(self) -> bool:
+        """Recorded and usable. Everything else is counted in the exclusion stats."""
+        return self.excluded_reason is None
 
     @classmethod
     def build_identity(
@@ -132,6 +198,10 @@ class Manifest:
     def get(self, doc_id: str) -> DocumentRecord | None:
         return self._by_id.get(doc_id)
 
+    def corpus(self) -> list[DocumentRecord]:
+        """Records that are actually usable (D30 exclusions removed)."""
+        return [r for r in self._by_id.values() if r.in_corpus]
+
     def by_sha(self, sha256: str) -> DocumentRecord | None:
         doc_id = self._hash_to_id.get(sha256)
         return self._by_id.get(doc_id) if doc_id else None
@@ -161,8 +231,19 @@ class Manifest:
 
     def stats(self) -> dict[str, object]:
         docs = list(self._by_id.values())
+        in_corpus = [d for d in docs if d.in_corpus]
+        excluded = [d for d in docs if not d.in_corpus]
         return {
             "documents": len(docs),
+            "in_corpus": len(in_corpus),
+            "excluded": len(excluded),
+            # D30's falsification test: if this is material, the corpus is biased and
+            # born-digital-only was the wrong call. Report it, never bury it.
+            "exclusion_rate": round(len(excluded) / len(docs), 4) if docs else 0.0,
+            "by_exclusion_reason": dict(
+                Counter(d.excluded_reason.value for d in excluded if d.excluded_reason)
+            ),
+            "by_text_layer": dict(Counter(d.text_layer.value for d in docs)),
             "unique_hashes": len(self._hash_to_id),
             "total_mb": round(sum(d.size_bytes for d in docs) / (1024 * 1024), 1),
             "by_type": dict(Counter(d.doc_type.value for d in docs)),
@@ -170,6 +251,7 @@ class Manifest:
             "undated": sum(1 for d in docs if d.filing_date is None),
             "missing_hash": sum(1 for d in docs if not d.sha256),
             "zero_page": sum(1 for d in docs if d.page_count == 0),
+            "text_layer_unprobed": sum(1 for d in docs if d.text_layer is TextLayer.UNKNOWN),
         }
 
 

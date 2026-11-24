@@ -6,7 +6,7 @@ un-scrape an angry stock exchange than it is to wait two seconds.
 
 Design notes
 ------------
-* Per-host rate limiting, not global — SEBI and BSE are different guests to be.
+* Per-host rate limiting, not global — each host is a separate guest to be.
 * robots.txt is fetched once per host and cached in memory. A disallowed path is a
   hard error, not a warning.
 * Responses are cached on disk keyed by URL, so re-running a pipeline step is free and

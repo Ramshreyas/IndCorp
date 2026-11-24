@@ -11,8 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from indcorp.ingest.manifest import (  # noqa: E402
     DocType,
     DocumentRecord,
+    ExclusionReason,
     Manifest,
     SourceSite,
+    TextLayer,
     slugify,
 )
 
@@ -90,3 +92,87 @@ def test_stats_reports_the_things_that_bite():
     assert stats["by_type"] == {"drhp": 1, "rhp": 1}
     assert stats["missing_hash"] == 0
     assert stats["undated"] == 2
+
+
+# -- D30: born-digital-only, exclusions are recorded not buried ---------------
+
+
+def test_scanned_document_cannot_enter_the_corpus():
+    """D30: no OCR path in v1, so text_layer=absent without an exclusion is a bug."""
+    with pytest.raises(ValueError, match="D30"):
+        make("scan_2024_drhp_v1", text_layer=TextLayer.ABSENT)
+
+
+def test_no_text_layer_exclusion_requires_an_absent_layer():
+    """The inverse error: claiming a scan for a document that has extractable text."""
+    with pytest.raises(ValueError, match="requires text_layer=absent"):
+        make(
+            "text_2024_drhp_v1",
+            text_layer=TextLayer.BORN_DIGITAL,
+            excluded_reason=ExclusionReason.NO_TEXT_LAYER,
+        )
+
+
+def test_scanned_document_is_recorded_with_a_reason():
+    rec = make(
+        "scan_2019_drhp_v1",
+        text_layer=TextLayer.ABSENT,
+        excluded_reason=ExclusionReason.NO_TEXT_LAYER,
+    )
+    assert rec.in_corpus is False
+
+
+def test_partial_text_layer_stays_in_the_corpus():
+    """A mixed scan has usable text; it is flagged, not excluded (D30)."""
+    rec = make("mixed_2024_drhp_v1", text_layer=TextLayer.PARTIAL)
+    assert rec.in_corpus is True
+
+
+def test_exclusion_rate_is_a_first_class_stat():
+    """D30 is falsifiable: the exclusion rate must be visible, not inferred."""
+    m = Manifest()
+    m.add(make("ok_a", sha=HASH_A, text_layer=TextLayer.BORN_DIGITAL))
+    m.add(make("ok_b", sha=HASH_B, text_layer=TextLayer.BORN_DIGITAL))
+    m.add(
+        make(
+            "scan_c",
+            sha="c" * 64,
+            text_layer=TextLayer.ABSENT,
+            excluded_reason=ExclusionReason.NO_TEXT_LAYER,
+        )
+    )
+    m.add(make("dead_d", sha="", excluded_reason=ExclusionReason.FETCH_FAILED))
+
+    stats = m.stats()
+    assert stats["documents"] == 4
+    assert stats["in_corpus"] == 2
+    assert stats["excluded"] == 2
+    assert stats["exclusion_rate"] == 0.5
+    assert stats["by_exclusion_reason"] == {"no_text_layer": 1, "fetch_failed": 1}
+    assert stats["by_text_layer"] == {"born_digital": 2, "absent": 1, "unknown": 1}
+    assert [r.doc_id for r in m.corpus()] == ["ok_a", "ok_b"]
+
+
+def test_text_layer_survives_jsonl_roundtrip(tmp_path: Path):
+    m = Manifest()
+    m.add(
+        make(
+            "scan_2019_drhp_v1",
+            sha="d" * 64,
+            text_layer=TextLayer.ABSENT,
+            excluded_reason=ExclusionReason.NO_TEXT_LAYER,
+        )
+    )
+    path = tmp_path / "manifest.jsonl"
+    m.save(path)
+    rec = Manifest.load(path).get("scan_2019_drhp_v1")
+    assert rec is not None
+    assert rec.text_layer is TextLayer.ABSENT
+    assert rec.excluded_reason is ExclusionReason.NO_TEXT_LAYER
+    assert rec.in_corpus is False
+
+
+def test_extra_fields_still_forbidden():
+    """extra='forbid' is the project rule — a typo'd exclusion field must not pass."""
+    with pytest.raises(ValueError, match="extra"):
+        make("x", exluded_reason=ExclusionReason.FETCH_FAILED)
