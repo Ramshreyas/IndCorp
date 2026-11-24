@@ -581,7 +581,17 @@ def _extract_issuer(title: str) -> str:
 
     m = re.search(r"\b(?:of|for)\s+(.+)$", title, re.I)
     if m:
-        return _normalise_name(m.group(1))
+        candidate = _normalise_name(m.group(1))
+        if len(candidate) >= 4:
+            return candidate
+
+    # `Addendum to DRHP - National Securities Depository Limited`: same inversion with a
+    # dash separator instead of 'of' (observed 2026-11-24).
+    parts = re.split(r"\s[-\u2013\u2014]\s", title)
+    if len(parts) > 1:
+        candidate = _normalise_name(parts[-1])
+        if len(candidate) >= 4:
+            return candidate
     return name
 
 

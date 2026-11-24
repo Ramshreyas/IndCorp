@@ -252,3 +252,11 @@ def test_two_issuers_same_day_do_not_collide() -> None:
     )
     assert a != b
     assert not a.startswith("_")
+
+
+def test_issuer_after_the_marker_with_a_dash_separator() -> None:
+    """`Addendum to DRHP - Issuer Name` — the same inversion, dash instead of 'of'."""
+    assert (
+        _extract_issuer("Addendum to DRHP - National Securities Depository Limited")
+        == "National Securities Depository Limited"
+    )
