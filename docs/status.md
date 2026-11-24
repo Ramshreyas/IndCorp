@@ -71,18 +71,20 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **A full SEBI crawl is RUNNING in the background** (started 2026-11-24 10:10Z), one
-   calendar year at a time via `scripts/sebi_full_crawl.sh`, writing to
-   `data/manifest.jsonl` and logging to `runs/2026-11-24-sebi-full-crawl/crawl.log`.
-   Check progress: `tail -f runs/2026-11-24-sebi-full-crawl/crawl.log` or
-   `.venv/bin/python scripts/01_snapshot.py stats --manifest data/manifest.jsonl`.
-   If it dies (machine sleep, network), just re-run the same script — per-year windows
-   and sha256 dedupe make it idempotent. Expected: several hours; ~2,290 listing rows.
-   **Do not start a second crawl concurrently** — that is two guests arriving at once.
-2. **Retry `mtar-technologies-limited_2020-12-21`** — the one known `fetch_failed`
-   (it will happen automatically when the 2020 year is re-crawled).
-3. Then P2 parsing with Docling. Two known-good cases: `wog-technologies-limited`
-   (18 text-free pages of 504 — the `partial` case) and the Aarvee 3-page addendum.
+1. **Nothing to start — the queue is running unattended.** Two background jobs:
+   - `sebi_full_crawl.sh` (started 2026-11-24 10:10Z) — one year at a time, 2005→2025.
+     Log: `runs/2026-11-24-sebi-full-crawl/crawl.log`.
+   - `post_crawl.sh` (started 22:06Z) — **waits for the crawl to exit**, then runs:
+     identity repair → retry the `fetch_failed` records → re-crawl 2020 and 2021 →
+     final stats. Log: `runs/2026-11-24-post-crawl/post-crawl.log`.
+
+   Check both with `tail -f` on the two logs. **The ordering is load-bearing:** a repair
+   run in parallel with a crawler is silently reverted, because the crawler rewrites the
+   manifest from its in-memory copy. Do not run `07_repair_identity.py` by hand while a
+   crawl is live, and do not start a second crawl.
+2. After the queue finishes: re-check the D30 numbers on the final corpus, then P2.
+3. P2 parsing with Docling. Known cases: `wog-technologies-limited` (18 text-free pages
+   of 504 — the `partial` case) and the Aarvee 3-page addendum.
 4. **Do not evaluate anything in the 2025 window** until a release candidate exists —
    AGENTS.md rule 3. Downloading was fine; scoring is not.
 
@@ -102,6 +104,8 @@ exposes a gap against the ~2,000 target.
 
 ## Do not treat as settled
 
+- **The corpus is mid-crawl.** Any number quoted from `data/manifest.jsonl` right now is a
+  moving target; only the post-crawl stats are quotable.
 - **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
   Nothing in v1 may claim scanned-page handling.
 - **D30 holds at n=93, with one honest qualification.** No DRHP crawled (2007–2025) was
