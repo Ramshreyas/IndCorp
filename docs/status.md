@@ -20,10 +20,10 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 in progress — SEBI adapter verified & implemented, end-to-end snapshot works. P2 unblocked (D27: Docling), born-digital only (D30). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 in progress — SEBI adapter verified, 35 documents crawled (2008–2023), 34 in corpus, 1 fetch failure. P2 unblocked (D27: Docling), born-digital only (D30) and D30's exclusion rate is 0%. P3 schema still v0.3.0, not v1 (gate: D28).**
 
 Nothing was blocked on the human as of 2026-11-21 — the three open calls (v1 test size,
-BSE, OCR scope) are now D28/D29/D30.
+BSE, OCR scope) are now D28/D29/D30. The next blocker is the full crawl, not a decision.
 
 Everything is planning and scaffolding — no model training has started, and nothing has
 been published. There is no corpus yet, only three sample documents.
@@ -31,7 +31,7 @@ been published. There is no corpus yet, only three sample documents.
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D26 |
-| P1 Corpus snapshot | **in progress.** SEBI adapter implemented (`parse_listing`/`parse_detail`/`discover`) + 7 tests; `01_snapshot.py fetch` works end-to-end. **BSE dropped (D29)**; NSE unverified, must not be cracked. Full crawl not yet run |
+| P1 Corpus snapshot | **in progress.** SEBI adapter implemented + 11 parser tests; **35 documents crawled** (2008 ×4, 2009 ×5, 2012 ×6, 2018 ×8, 2023 ×12), 13,176 pages, 221 MB, 34 in corpus. Date-range filter verified server-side (`dd-mm-yyyy`). Full crawl not yet run |
 | P2 Parsing | **unblocked.** Ingestion tool chosen (D27). **Born-digital only, no OCR fallback (D30).** Parser not yet built |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
@@ -55,9 +55,13 @@ docs/schema/claims.jsonl                machine-readable claims ledger (14 rows)
 docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 contradicted
 docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
 docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
+docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
+                                        pre-2016 detail-page bug; D29 still open
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
-tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail)
-tests/test_sources.py                    7 parser tests
+tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
+                                        incl. real 2013 pages with relative iframes)
+tests/test_sources.py                    11 parser tests
+tests/test_probe.py                     6 text-layer probe tests (synthesized PDFs)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval}.py   VLM benchmark runner + evaluator (O22)
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
@@ -67,18 +71,16 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Teach the manifest about D30 before crawling** — `DocumentRecord` needs
-   born-digital-vs-scanned and an exclusion record (`excluded_reason`), or the snapshot
-   will produce a manifest that cannot express the decision and the exclusion rate will
-   be invisible. Retirement of the `BSEAdapter` stub (D29) belongs in the same change so
-   nothing points at a dropped source.
-2. **Run the SEBI snapshot** — `01_snapshot.py fetch --adapter sebi`, starting with a
-   small slice, then scale up. Add the date-range filter (`fromDate`/`toDate` in the
-   AJAX form) to reach historical (pre-2024) filings rather than paging from newest.
-   This crawl is also the **open question under D29**: whether SEBI's 2,290 DRHP records
-   are the complete historical set (if not, D29 needs reopening deliberately).
-3. **Fill `page_count`** in the manifest at snapshot time (PyMuPDF is already present).
-4. Then P2 parsing with Docling; D30's exclusion rate is the number to watch early.
+1. **Full SEBI crawl over 2005–2023** (no `--limit`), reporting the exclusion rate. This
+   is simultaneously the D30 falsification check at scale and the D29 completeness check.
+   Narrow windows are required for era coverage — a `--limit` inside a multi-year window
+   only samples its newest end.
+2. **Retry `polycab-india-limited_2018-11-02`** — recorded `fetch_failed` (transport
+   error, 3 attempts). Re-running is free and idempotent.
+3. Then P2 parsing with Docling. Watch the `no_text_layer` exclusion count as the corpus
+   grows past n≈200: near-zero means D30 was right.
+4. **Leave the dev/test windows (2024 H1, 2024-07 → 2025-12-31) alone** until a release
+   candidate exists — AGENTS.md rule 3.
 
 ## Needs the human
 
@@ -90,7 +92,7 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 - **OCR → D30: fallback descoped, v1 is born-digital-only.** Documents without a text
   layer are excluded and *recorded as excluded*.
 
-Re-escalate if D30's exclusion rate turns out material (it would mean a corpus
+Re-escalate if the D30 exclusion rate turns out material (it would mean a corpus
 survivorship-biased toward recent filings, and D30 would be the wrong call), or if the
 D29 crawl exposes a real gap against the ~2,000 target.
 
@@ -98,9 +100,13 @@ D29 crawl exposes a real gap against the ~2,000 target.
 
 - **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
   Nothing in v1 may claim scanned-page handling.
-- **D30 is falsifiable and should be falsified early.** If the born-digital exclusion
-  rate is material, the corpus is survivorship-biased toward recent filings and D30 is
-  the wrong call. The exclusion count is therefore a first-class P1 output, not a note.
+- **D30's exclusion rate is 0% at n=35 (2008–2023), which is evidence, not proof.** All
+  34 in-corpus documents have a full text layer; nothing was excluded as a scan. n=35,
+  one source, and **pre-2008 is unsampled** — the oldest document obtained is 2008-10-29.
+  Re-check at n≈200 before D30 is treated as settled.
+- **The OCR fallback is still unbenchmarked.** D30 descoped it on the grounds that it was
+  unjustifiable, not that a VLM was measured on a scan. Nothing above is evidence that a
+  VLM would handle a scanned page well.
 - **C1 (risk taxonomy) is judged from n=3.** The claim that risk-factor grouping is
   issuer-specific could be wrong; three documents cannot establish a corpus-wide fact.
   Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`. D28 now says the
@@ -113,7 +119,50 @@ D29 crawl exposes a real gap against the ~2,000 target.
 
 # Session log (newest first)
 
-## Session 4 — 2026-11-21
+## Session 4 — 2026-11-21 (part 2: SEBI crawl)
+
+**Goal:** make the manifest express D28/D29/D30, then run the first real historical crawl.
+
+**Done**
+- `DocumentRecord` gained `text_layer` (`born_digital` / `partial` / `absent` / `unknown`)
+  and `excluded_reason` (+ `ExclusionReason` enum). A model validator makes D30 a
+  contract: `absent` without `no_text_layer` raises, and so does the inverse. `corpus()`
+  filters exclusions; `stats()` reports `in_corpus`, `excluded`, `exclusion_rate`,
+  `by_exclusion_reason`, `by_text_layer`. `BSEAdapter` retired (`SourceSite.BSE` kept for
+  historical records with a comment saying it is not a source).
+- `probe_pdf()` fills `page_count` and the text-layer verdict at snapshot time, with the
+  raw evidence in `notes`. Verdicts are ratio-based — see the error list below for why.
+- `--from-date` / `--to-date` on `fetch`; the window is applied **server-side and again
+  locally**, with a `row_outside_range` counter so a silently ignored server filter is
+  detectable instead of believed.
+- **35 documents crawled** (2008 ×4, 2009 ×5, 2012 ×6, 2018 ×8, 2023 ×12): 13,176 pages,
+  221 MB, 34 in corpus, 1 `fetch_failed`. **Every document has a full text layer**, back to
+  2008 — D30's exclusion rate is **0%** at n=35. Recorded in
+  `docs/p1/FINDINGS-crawl-2026-11-21.md`, with the derived/judgement split.
+- 53 tests (was 33).
+
+**Got wrong / flagged (the error pattern to inherit)**
+1. **The historical crawl returned 0 documents and reported success.** `parse_detail`
+   required an absolute URL, but pre-2016 SEBI pages embed a bare path
+   (`file=/sebi_data/attachdocs/<id>.pdf`), so every old filing was dropped silently and
+   the run printed `0 records` as if that were a result. A zero is a bug report. Fix +
+   real 2013 fixtures in `b4da469`; written up in `docs/p1/FINDINGS-crawl-2026-11-21.md`.
+2. **A "crawl worked" smoke test on 3 recent documents hidden a total failure on old
+   ones.** The shape I verified in session 3 was the *recent* shape. Verifying against
+   the era you need (training data ≤2023) is a different exercise from verifying the
+   site responds at all.
+3. **`result.ok` is a property; I called it** — `TypeError: 'bool' object is not
+   callable`, caught only because the first real exclusion path ran.
+4. **One DNS blip discarded the whole manifest** because it was written after the loop.
+   Now saved per document. Any pipeline step longer than seconds should be resumable.
+5. **A missing politeness delay on the listing loop**: 90+ back-to-back POSTs while
+   detail pages were throttled. The rate-limit contract was applied to the wrong half.
+
+**Open / next**
+- Full 2005–2023 crawl; D29 completeness and D30 exclusion rate both come out of it.
+- Retry the one `fetch_failed` record (Polycab, 2018).
+
+## Session 4 — 2026-11-21 (part 1: decisions)
 
 **Goal:** resolve the three human-blocked items left open by session 3.
 
