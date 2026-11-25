@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 20 `no_text_layer` exclusions, all 1-page ancillary filings — zero scanned offer documents. P2 unblocked (D27: Docling). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 20 `no_text_layer` exclusions, all 1-page ancillary filings — zero scanned offer documents. P2 started — Docling parser built + verified on the JSW p350 rotated-header hard case (D27). P3 schema still v0.3.0, not v1 (gate: D28).**
 
 No open human decision as of 2026-11-25 — the three calls (v1 test size, BSE, OCR scope)
 are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
@@ -30,7 +30,7 @@ corpus snapshot is real; no model training has started and nothing is published.
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 46 `not_an_offer_document`, 20 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown` |
-| P2 Parsing | **unblocked.** Ingestion tool chosen (D27). **Born-digital only, no OCR fallback (D30).** Parser not yet built |
+| P2 Parsing | **in progress.** Docling parser built (`src/indcorp/ingest/parse.py`) + CLI (`scripts/08_parse.py`): markdown + page-provenance text + 2D tables. Verified on JSW p350 rotated-header table. Batch run, chapter segmentation (Schedule VI), boilerplate / near-duplicate detection still to do |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -58,24 +58,28 @@ docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; t
 docs/p1/FINDINGS-crawl-corrupt-pdf-2026-11-25.md  corrupt page-tree crash + fix; final
                                         crawl stats; D30 at full-corpus scale
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
+src/indcorp/ingest/parse.py             P2 Docling parser (D27): markdown + pages + tables
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
                                         incl. real 2013 pages with relative iframes)
 tests/test_sources.py                    14 parser tests
 tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
+tests/test_parse.py                     4 Docling parser tests (synthesized born-digital PDF)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval}.py   VLM benchmark runner + evaluator (O22)
+scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  69 passing
+tests/                                  73 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
-1. **Start P2 parsing with Docling (D27).** Build the parser against the born-digital
-   corpus (1,947 documents). Known hard cases: `wog-technologies-limited` (18 text-free
-   pages of 504 — a `partial` case), the Aarvee 3-page addendum, and
-   `prakash-steelage-limited` (excluded `unreadable`, corrupt page tree — do not hand it
-   to Docling).
+1. **Continue P2: batch-parse the corpus.** The Docling parser is built (`parse.py` +
+   `08_parse.py`) and verified on the JSW p350 rotated-header table. Next: batch-parse
+   the 1,947 born-digital documents, measure throughput and table-recovery accuracy
+   (don't assume), then chapter segmentation (Schedule VI) + boilerplate / near-dup
+   detection. Known hard cases: `wog-technologies-limited` (18 text-free pages of 504),
+   the Aarvee 3-page addendum, `prakash-steelage-limited` (excluded `unreadable` — do
+   not hand it to Docling).
 2. Fix the classification gap deferred during the crawl (now safe — no crawl is live):
    the title filter misses "Public Notice", "ad", "Abridged Prospectus", and bare
    1-page "DRHP" labels, so ~18 of the 20 `no_text_layer` records were downloaded and
