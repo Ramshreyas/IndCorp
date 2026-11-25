@@ -58,7 +58,7 @@ class TextLayer(str, Enum):
     BORN_DIGITAL = "born_digital"  # extractable text on essentially every page
     PARTIAL = "partial"  # mixed scan — usable text, but some pages are images
     ABSENT = "absent"  # image-only; excluded (D30)
-    UNKNOWN = "unknown"  # not yet probed
+    UNKNOWN = "unknown"  # not yet probed, or probed but the page tree is corrupt
 
 
 class ExclusionReason(str, Enum):
@@ -73,7 +73,7 @@ class ExclusionReason(str, Enum):
     NOT_AN_OFFER_DOCUMENT = "not_an_offer_document"  # addenda, notices, wrong type
     DUPLICATE_OF_EXISTING = "duplicate_of_existing"  # same file, different listing row
     OUT_OF_SCOPE = "out_of_scope"  # annual report, rating rationale, etc.
-    UNREADABLE = "unreadable"  # opens but renders nothing (corrupt)
+    UNREADABLE = "unreadable"  # opens but does not render fully (corrupt page tree)
 
 
 def slugify(text: str) -> str:

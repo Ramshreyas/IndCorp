@@ -92,6 +92,47 @@ def test_garbage_bytes_are_unknown_not_assumed_born_digital():
     assert any(n.startswith("pdf_unopenable:") for n in notes)
 
 
+def test_corrupt_page_tree_is_reported_not_raised():
+    """A PDF that opens but fails mid-walk must not kill the crawl.
+
+    Observed 2026-11-25: the Prakash Steelage DRHP (2010-03-25) declares 290 pages and
+    carries real text on the first pages, but MuPDF raises 'cycle in page tree' part-way
+    through. probe_pdf must return a verdict with the evidence, never raise — a raised
+    error aborts the whole year's crawl and leaves the PDF orphaned on disk.
+    """
+    import pymupdf as real_pymupdf
+
+    class _Page:
+        def __init__(self, text: str) -> None:
+            self._text = text
+
+        def get_text(self, _kind: str) -> str:
+            return self._text
+
+    class _CorruptDoc:
+        page_count = 5
+
+        def __iter__(self):
+            yield _Page("A" * 100)
+            yield _Page("B" * 100)
+            raise real_pymupdf.mupdf.FzErrorFormat("cycle in page tree")
+
+        def close(self) -> None:
+            pass
+
+    original_open = real_pymupdf.open
+    real_pymupdf.open = lambda stream=None, filetype=None: _CorruptDoc()
+    try:
+        pages, layer, notes = probe_pdf(b"anything")
+    finally:
+        real_pymupdf.open = original_open
+
+    assert pages == 5
+    assert layer.value == "unknown"
+    assert any(n.startswith("pdf_corrupt:") for n in notes)
+    assert any("text_layer:0/2" in n for n in notes)
+
+
 def test_notes_are_plain_strings():
     """The notes go straight into the manifest, so they must serialise as-is."""
     _, _, notes = probe_pdf(_pdf("D" * (MIN_CHARS + 5)))

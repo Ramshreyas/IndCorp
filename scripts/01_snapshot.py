@@ -63,6 +63,12 @@ def probe_pdf(body: bytes) -> tuple[int, TextLayer, list[str]]:
     D30 makes this load-bearing: v1 has no OCR path, so the verdict here decides whether
     a document may enter the corpus at all. The raw evidence (how many pages fell below
     the threshold) goes into `notes` so the call is auditable rather than a bare label.
+
+    A PDF that opens but whose page tree cannot be walked (e.g. a cycle in the page
+    tree) is reported as `UNKNOWN` with a `pdf_corrupt` note, keeping the declared page
+    count but claiming no verdict for pages that could not be loaded. The caller treats
+    `UNKNOWN` as unreadable — a corrupt structure, not a scan — and must not let it
+    enter the corpus silently.
     """
     import pymupdf
 
@@ -76,10 +82,24 @@ def probe_pdf(body: bytes) -> tuple[int, TextLayer, list[str]]:
         if pages == 0:
             return 0, TextLayer.UNKNOWN, ["pdf_zero_pages"]
         sparse = 0
-        for page in doc:
-            text = (page.get_text("text") or "").strip()
-            if len(text) < MIN_TEXT_CHARS_PER_PAGE:
-                sparse += 1
+        read = 0
+        try:
+            for page in doc:
+                text = (page.get_text("text") or "").strip()
+                read += 1
+                if len(text) < MIN_TEXT_CHARS_PER_PAGE:
+                    sparse += 1
+        except Exception as exc:  # corrupt page tree: opened, but not fully walkable
+            notes = [
+                f"pdf_corrupt:read {read}/{pages} pages then {type(exc).__name__}: {exc}"
+            ]
+            if read:
+                ratio = sparse / read
+                notes.append(
+                    f"text_layer:{sparse}/{read} read-pages < {MIN_TEXT_CHARS_PER_PAGE} "
+                    f"chars ({ratio:.2%}) — unverified beyond page {read - 1}"
+                )
+            return pages, TextLayer.UNKNOWN, notes
 
         ratio = sparse / pages
         if ratio >= ABSENT_PAGE_RATIO:
@@ -258,10 +278,12 @@ def fetch(
 
             # D30: no OCR path, so a document without a text layer is recorded as
             # excluded. It keeps its bytes and hash — the fact that it exists is data.
+            # UNKNOWN with a declared page count means the PDF opened but its page tree
+            # could not be walked (pdf_corrupt) — unreadable, not a scan.
             excluded = None
             if text_layer is TextLayer.ABSENT:
                 excluded = ExclusionReason.NO_TEXT_LAYER
-            elif page_count == 0:
+            elif page_count == 0 or text_layer is TextLayer.UNKNOWN:
                 excluded = ExclusionReason.UNREADABLE
 
             manifest.add(
@@ -359,7 +381,7 @@ def retry(
                 ExclusionReason.NO_TEXT_LAYER
                 if text_layer is TextLayer.ABSENT
                 else ExclusionReason.UNREADABLE
-                if page_count == 0
+                if page_count == 0 or text_layer is TextLayer.UNKNOWN
                 else None
             )
             rel = rec.local_path or str(Path("archive") / rec.issuer_slug / f"{rec.doc_id}.pdf")
