@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: **2026-11-21**, session 4.
+Last updated: **2026-11-25**, session 5.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
 *why* (decisions D1–D30), this file holds *where we are and what is next*.
@@ -20,18 +20,16 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 in progress — SEBI adapter verified, 98 documents crawled (2007–2025), 93 in corpus, 35,792 pages, 581 MB. D30 verified: no scanned DRHP found (0 `no_text_layer`), 2 `partial`. P2 unblocked (D27: Docling). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 20 `no_text_layer` exclusions, all 1-page ancillary filings — zero scanned offer documents. P2 unblocked (D27: Docling). P3 schema still v0.3.0, not v1 (gate: D28).**
 
-Nothing was blocked on the human as of 2026-11-21 — the three open calls (v1 test size,
-BSE, OCR scope) are now D28/D29/D30. The next blocker is the full crawl, not a decision.
-
-Everything is planning and scaffolding — no model training has started, and nothing has
-been published. There is no corpus yet, only three sample documents.
+No open human decision as of 2026-11-25 — the three calls (v1 test size, BSE, OCR scope)
+are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
+corpus snapshot is real; no model training has started and nothing is published.
 
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D26 |
-| P1 Corpus snapshot | **in progress.** SEBI adapter implemented + 14 parser tests; **98 documents crawled** across narrow date windows, 35,792 pages, 581 MB, 93 in corpus, 5 excluded (4 `not_an_offer_document`, 1 `fetch_failed`). Date-range filter verified server-side (`dd-mm-yyyy`). Year coverage is stratified but **not complete** — 2005–2006, 2010, 2014, 2016, 2019, 2021, 2024 unsampled |
+| P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 46 `not_an_offer_document`, 20 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown` |
 | P2 Parsing | **unblocked.** Ingestion tool chosen (D27). **Born-digital only, no OCR fallback (D30).** Parser not yet built |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
@@ -57,62 +55,60 @@ docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fall
 docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
 docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
                                         pre-2016 detail-page bug; D29 still open
+docs/p1/FINDINGS-crawl-corrupt-pdf-2026-11-25.md  corrupt page-tree crash + fix; final
+                                        crawl stats; D30 at full-corpus scale
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
                                         incl. real 2013 pages with relative iframes)
 tests/test_sources.py                    14 parser tests
-tests/test_probe.py                     6 text-layer probe tests (synthesized PDFs)
+tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval}.py   VLM benchmark runner + evaluator (O22)
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  33 passing
+tests/                                  69 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
-1. **Nothing to start — the queue is running unattended.** Two background jobs:
-   - `sebi_full_crawl.sh` (started 2026-11-24 10:10Z) — one year at a time, 2005→2025.
-     Log: `runs/2026-11-24-sebi-full-crawl/crawl.log`.
-   - `post_crawl.sh` (started 22:06Z) — **waits for the crawl to exit**, then runs:
-     identity repair → retry the `fetch_failed` records → re-crawl 2020 and 2021 →
-     final stats. Log: `runs/2026-11-24-post-crawl/post-crawl.log`.
-
-   Check both with `tail -f` on the two logs. **The ordering is load-bearing:** a repair
-   run in parallel with a crawler is silently reverted, because the crawler rewrites the
-   manifest from its in-memory copy. Do not run `07_repair_identity.py` by hand while a
-   crawl is live, and do not start a second crawl.
-2. After the queue finishes: re-check the D30 numbers on the final corpus, then P2.
-3. P2 parsing with Docling. Known cases: `wog-technologies-limited` (18 text-free pages
-   of 504 — the `partial` case) and the Aarvee 3-page addendum.
-4. **Do not evaluate anything in the 2025 window** until a release candidate exists —
+1. **Start P2 parsing with Docling (D27).** Build the parser against the born-digital
+   corpus (1,947 documents). Known hard cases: `wog-technologies-limited` (18 text-free
+   pages of 504 — a `partial` case), the Aarvee 3-page addendum, and
+   `prakash-steelage-limited` (excluded `unreadable`, corrupt page tree — do not hand it
+   to Docling).
+2. Fix the classification gap deferred during the crawl (now safe — no crawl is live):
+   the title filter misses "Public Notice", "ad", "Abridged Prospectus", and bare
+   1-page "DRHP" labels, so ~18 of the 20 `no_text_layer` records were downloaded and
+   then excluded instead of being skipped as `not_an_offer_document`. Re-classify those
+   records post-hoc so the exclusion taxonomy is clean.
+3. **Do not evaluate anything in the 2025 window** until a release candidate exists —
    AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
 
-**Nothing right now.** All three open calls were closed on 2026-11-21:
-
-- **v1 test size → D28: 20 hand-checked, stratified documents, last ~4 unseen.**
-- **BSE → D29: dropped.** Sources are SEBI + issuer + lead-manager only. NSE is
-  unverified and subject to the same conduct rule — do not defeat an anti-bot control.
-- **OCR → D30: fallback descoped, v1 is born-digital-only.** Documents without a text
-  layer are excluded and *recorded as excluded*.
-
-Re-escalate if the full crawl finds a scanned DRHP — it would make D30's exclusion rule
-load-bearing for real, with `wog-technologies` as the obvious first test — or if it
-exposes a gap against the ~2,000 target.
+**Nothing right now.** All three open calls are closed (D28/D29/D30), and the full crawl
+found **no scanned DRHP** — 20 `no_text_layer` exclusions, all 1-page ancillary filings.
+D30 does not need re-escalation. The only exclusions that remain are deliberate
+(`not_an_offer_document`), genuine dead links (`fetch_failed` ×2), and one corrupt page
+tree (`unreadable` ×1).
 
 ## Do not treat as settled
 
-- **The corpus is mid-crawl.** Any number quoted from `data/manifest.jsonl` right now is a
-  moving target; only the post-crawl stats are quotable.
+- **The corpus snapshot is final as of 2026-11-25** (2,016 records / 1,947 in corpus).
+  It is a snapshot of *what SEBI hosts and is born-digital*, not a claim of completeness
+  against the ~2,000 target — see the D29 bullet below.
 - **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
   Nothing in v1 may claim scanned-page handling.
-- **D30 holds at n=93, with one honest qualification.** No DRHP crawled (2007–2025) was
-  excluded as a scan: 91 `born_digital`, 2 `partial`, 0 `absent`. But SEBI *does* host
-  scanned filings — four 1-page corrigenda/announcements, now skipped by title. The claim
-  is "no scanned *offer document* found", not "the archive is all digital".
-  **Unsampled: 2005–2006, 2010, 2014, 2016, 2019, 2021, 2024.**
+- **D30 holds at full-corpus scale, with a sharper qualification.** 20 documents were
+  excluded `no_text_layer`; **all 20 are 1-page scans and none is a full offer document**
+  (10 addenda, 8 drhp-typed — 4 public notices/ads in the doc_id, 1 a mislabelled
+  addendum, 1 an "update in the objects of the issue", 2 bare 1-page notices — and 2
+  abridged prospectuses). A corpus DRHP is 100–600 pages, so "no scanned *offer
+  document* found" still holds. One further document (`prakash-steelage`) is excluded
+  `unreadable`, not `no_text_layer`: born-digital but a corrupt page tree. Open thread:
+  the title filter let "Public Notice"/"ad"/"Abridged Prospectus"/bare 1-page "DRHP"
+  labels slip into `no_text_layer` instead of `not_an_offer_document` — to be
+  re-classified post-crawl.
 - **The OCR fallback is still unbenchmarked.** D30 descoped it on the grounds that it was
   unjustifiable, not that a VLM was measured on a scan. `wog-technologies` (18 text-free
   pages of 504) is the test case if it is ever revisited.
@@ -120,14 +116,61 @@ exposes a gap against the ~2,000 target.
   issuer-specific could be wrong; three documents cannot establish a corpus-wide fact.
   Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`. D28 now says the
   string that closes this is 20 documents with the last ~4 unseen.
-- **D29's "2,290 is enough" is still DERIVED, not observed** — 98 records is a sample, not
-  the archive, and no full crawl has run. The count and the withdrawn/lapsed question are
-  both open.
+- **D29 needs a reconciliation note.** The full crawl produced **2,016** records
+  (2005–2025), against the 2,290 the DRHP sub-listing paginated to. The gap is
+  unexplained as of 2026-11-25 — duplicate collapse, out-of-window rows, and out-of-scope
+  titles are all candidates — and should be reconciled before either number is quoted as
+  "the archive". The withdrawn/lapsed question is also still open.
 - `docs/roadmap.md` §2 token estimate (~545k/document) comes from three documents.
 
 ---
 
 # Session log (newest first)
+
+## Session 5 — 2026-11-25 (crawl completion + corrupt-PDF fix)
+
+**Goal:** resume after an overnight reboot, finish the corpus snapshot, close out D30 at
+full-corpus scale.
+
+**Done**
+- Found both background jobs dead (reboot ~07:24). Restarted per `docs/p1/RESUME.md`
+  (crawl first, then supervisor). The crawl resumed `2010 · 2017 · 2020 · 2021 · 2025`;
+  the 16 completed years were skipped via `.done` markers. Manifest was intact (1,829
+  records, 0 duplicates, 0 bad lines).
+- The queue finished: identity repair (11 blank issuer names fixed, 0 unrepairable),
+  retry (62/64 `fetch_failed` recovered — LIC, Zomato, TVS Supply Chain etc.), re-crawl
+  of the resume years, final stats. **2 `fetch_failed` remain** (india-exposition-mart
+  HTTP 404; pristine-logistics transport) — recorded, not lost.
+- **D30 at full-corpus scale: 20 `no_text_layer`, all 1-page ancillary filings.**
+  doc_type: 10 addenda, 8 drhp-typed (4 public-notice/ads, 1 "addendum", 1 "update in
+  the objects of the issue", 2 bare 1-page notices), 2 abridged prospectuses. Zero
+  scanned DRHPs — a corpus DRHP is 100–600 pages. D30's "no scanned *offer document*"
+  holds.
+- **Found and fixed the corrupt-page-tree crash.** The 2010 re-crawl died (rc=1) on
+  `prakash-steelage-limited_2010-03-25` — a 290-page born-digital DRHP whose page tree
+  cycles (`FzErrorFormat: cycle in page tree`) after page 5. `probe_pdf` iterated pages
+  without catching it, so the whole year died mid-crawl and the PDF was orphaned on
+  disk. Fixed in `4b79025`: the probe catches the mid-walk error, records
+  `pdf_corrupt:read N/M pages`, returns `text_layer=unknown`, and both `fetch`/`retry`
+  exclude it as `UNREADABLE` (corrupt structure, not a scan). Re-crawled 2010 to rc=0:
+  recovered Jan (11) and Feb (5) docs and recorded Prakash Steelage as excluded.
+- Final corpus: **2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21
+  years (2005–2025) marked `.done`.** 69 tests passing (was 33 at session 2).
+
+**Got wrong / flagged (the error pattern to inherit)**
+1. I narrated the 18 no_text_layer records by paraphrase ("10 addenda, 1
+   corrigendum-like") before quoting the `doc_type` field — the correct split was 9/7/2.
+   Lesson: quote the field, don't re-narrate it.
+2. The 2010 crash was invisible as "the year just stopped". A traceback buried mid-log
+   is still a bug report: an exception in `probe_pdf` is a result that must be recorded,
+   never a reason to silently leave a year incomplete. The missing `.done` marker was
+   the tell — trust the markers, not "it looked finished".
+
+**Open / next**
+- Start P2 (Docling, D27) against the 1,947-document born-digital corpus.
+- Re-classify the `no_text_layer` bucket post-hoc (title-filter gap), now safe since no
+  crawl is live.
+- Reconcile 2,016 crawl records vs the 2,290 the DRHP sub-listing paginated to (D29).
 
 ## Session 4 — 2026-11-21 (part 2: SEBI crawl)
 
