@@ -116,11 +116,12 @@ tree (`unreadable` ×1).
   issuer-specific could be wrong; three documents cannot establish a corpus-wide fact.
   Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`. D28 now says the
   string that closes this is 20 documents with the last ~4 unseen.
-- **D29 needs a reconciliation note.** The full crawl produced **2,016** records
-  (2005–2025), against the 2,290 the DRHP sub-listing paginated to. The gap is
-  unexplained as of 2026-11-25 — duplicate collapse, out-of-window rows, and out-of-scope
-  titles are all candidates — and should be reconciled before either number is quoted as
-  "the archive". The withdrawn/lapsed question is also still open.
+- **D29 is verified, not just derived.** The DRHP sub-listing holds **2,292** rows
+  (2004-06-08 → 2026-11-25): 2,026 in the 2005–2025 window, 233 × 2026, 33 × 2004 — the
+  latter two are correctly out of scope. The in-window count (2,026) clears the ~2,000
+  target, so dropping BSE costs nothing real. The manifest's 2,016 records vs 2,026
+  in-window rows is a ~10-row dedup/unresolvable delta, not a coverage hole. The
+  withdrawn/lapsed question remains open.
 - `docs/roadmap.md` §2 token estimate (~545k/document) comes from three documents.
 
 ---
@@ -170,7 +171,8 @@ full-corpus scale.
 - Start P2 (Docling, D27) against the 1,947-document born-digital corpus.
 - Re-classify the `no_text_layer` bucket post-hoc (title-filter gap), now safe since no
   crawl is live.
-- Reconcile 2,016 crawl records vs the 2,290 the DRHP sub-listing paginated to (D29).
+- Reconcile 2,016 crawl records vs the 2,290 the DRHP sub-listing paginated to (D29) —
+  **done same session:** 2,292 rows = 2,026 in-window + 233 × 2026 + 33 × 2004. No hole.
 
 ## Session 4 — 2026-11-21 (part 2: SEBI crawl)
 
