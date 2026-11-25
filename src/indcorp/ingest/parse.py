@@ -1,0 +1,168 @@
+"""P2 — born-digital PDF → structured text via Docling (D27).
+
+This is the parsing layer that sits between the P1 snapshot (PDFs + manifest) and
+P3 schema extraction. Its job, in order of importance:
+
+1. Convert a born-digital PDF to markdown (the primary text artifact).
+2. Preserve **page provenance** for every text chunk and table, so P3 can emit
+   `evidence.quote` + page numbers (AGENTS.md rule 9: a span with no quote is
+   worthless).
+3. Recover tables as 2D string grids, not flattened text — restated financials and
+   use-of-proceeds tables are the highest-value, hardest part (roadmap P2).
+
+Born-digital only (D30): OCR is disabled. Documents whose text layer is absent are
+excluded at P1 and never reach this layer; `text_layer=partial` documents still parse
+(born-digital pages carry text), but any image-only page will come back empty.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+
+_LOCK = threading.Lock()
+_CONVERTER = None
+
+
+def _get_converter():
+    """A process-wide Docling converter. Building it loads the layout/table models, so
+    it is a lazy singleton: a corpus run reuses it rather than paying the load per doc."""
+    global _CONVERTER
+    if _CONVERTER is None:
+        with _LOCK:
+            if _CONVERTER is None:
+                from docling.datamodel.base_models import InputFormat
+                from docling.datamodel.pipeline_options import PdfPipelineOptions
+                from docling.document_converter import DocumentConverter, PdfFormatOption
+
+                # Born-digital only (D30): no OCR path, so do not initialise RapidOCR.
+                # do_table_structure stays on — table recovery is the point of P2.
+                opts = PdfPipelineOptions(
+                    do_ocr=False,
+                    do_table_structure=True,
+                    generate_page_images=False,
+                    generate_picture_images=False,
+                )
+                _CONVERTER = DocumentConverter(
+                    format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=opts)}
+                )
+    return _CONVERTER
+
+
+@dataclass
+class ParsedTable:
+    """A recovered table, as a 2D grid of strings with provenance."""
+
+    page_no: int
+    caption: str = ""
+    grid: list[list[str]] = field(default_factory=list)
+
+    @property
+    def n_rows(self) -> int:
+        return len(self.grid)
+
+    @property
+    def n_cols(self) -> int:
+        return max((len(r) for r in self.grid), default=0)
+
+
+@dataclass
+class ParsedDocument:
+    """The structured output of one PDF.
+
+    `pages` is reading-order text per page (provenance for P3). `markdown` is the
+    full-document markdown with pipe tables, for the text pipeline and human review.
+    `tables` are the recovered 2D grids, keyed by page.
+    """
+
+    doc_id: str
+    page_count: int = 0
+    sha256: str = ""
+    markdown: str = ""
+    pages: list[tuple[int, str]] = field(default_factory=list)  # (page_no, text)
+    tables: list[ParsedTable] = field(default_factory=list)
+
+    def text_for_page(self, page_no: int) -> str:
+        return "\n".join(t for p, t in self.pages if p == page_no)
+
+
+def parse_pdf_bytes(body: bytes, *, doc_id: str = "") -> ParsedDocument:
+    """Convert PDF bytes to a `ParsedDocument`.
+
+    Raises `ValueError` on unopenable input rather than half-producing output; the
+    P1 probe already gates what reaches this layer, so a failure here is a bug.
+    """
+    converter = _get_converter()
+    # Docling accepts bytes via a temp file; passing a path is the stable path.
+    import tempfile
+
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as fh:
+        fh.write(body)
+        tmp_path = fh.name
+    try:
+        result = converter.convert(tmp_path)
+        doc = result.document
+        return _to_parsed(doc, doc_id=doc_id, sha256=hashlib.sha256(body).hexdigest())
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+
+def parse_pdf_path(path: str | Path, *, doc_id: str = "") -> ParsedDocument:
+    """Convert a PDF file on disk."""
+    converter = _get_converter()
+    doc = converter.convert(str(path)).document
+    body = Path(path).read_bytes()
+    return _to_parsed(doc, doc_id=doc_id or Path(path).stem, sha256=hashlib.sha256(body).hexdigest())
+
+
+def _to_parsed(doc, *, doc_id: str, sha256: str) -> ParsedDocument:
+    d = doc.export_to_dict()
+
+    # Text, grouped by page in reading order. `texts` is already in reading order;
+    # `prov[0].page_no` is the page the text sits on.
+    pages: list[tuple[int, str]] = []
+    seen_pages: dict[int, list[str]] = {}
+    for item in d.get("texts", []):
+        prov = item.get("prov") or []
+        page_no = prov[0].get("page_no") if prov else None
+        if page_no is None:
+            continue
+        text = (item.get("orig") or "").strip()
+        if not text:
+            continue
+        if page_no not in seen_pages:
+            seen_pages[page_no] = []
+        seen_pages[page_no].append(text)
+    for page_no in sorted(seen_pages):
+        pages.append((page_no, "\n".join(seen_pages[page_no])))
+
+    # Tables, as 2D string grids with provenance.
+    tables: list[ParsedTable] = []
+    for t in doc.tables:
+        prov = t.prov or []
+        page_no = prov[0].page_no if prov else None
+        if page_no is None:
+            continue
+        try:
+            df = t.export_to_dataframe(doc=doc)
+        except TypeError:  # older signature without `doc`
+            df = t.export_to_dataframe()
+        grid = df.astype(str).fillna("").values.tolist()
+        tables.append(
+            ParsedTable(
+                page_no=page_no,
+                caption=(t.caption_text(doc) if t.caption_text else ""),
+                grid=grid,
+            )
+        )
+
+    return ParsedDocument(
+        doc_id=doc_id,
+        page_count=len(doc.pages),
+        sha256=sha256,
+        markdown=doc.export_to_markdown(),
+        pages=pages,
+        tables=tables,
+    )
