@@ -15,7 +15,6 @@ be parsed here. `partial` is allowed (born-digital pages still carry text).
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -25,7 +24,7 @@ from rich.console import Console
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from indcorp.ingest.manifest import DocumentRecord, Manifest, TextLayer
-from indcorp.ingest.parse import ParsedDocument, parse_pdf_path
+from indcorp.ingest.parse import parse_pdf_path, write_parsed
 
 app = typer.Typer(add_completion=False, help=__doc__)
 console = Console()
@@ -38,30 +37,8 @@ def _record_for_doc_id(manifest: Manifest, doc_id: str) -> DocumentRecord | None
     return None
 
 
-def _serialise(doc: ParsedDocument) -> dict:
-    """A stable JSON shape for the parser output (documented in the CLI docstring)."""
-    return {
-        "doc_id": doc.doc_id,
-        "sha256": doc.sha256,
-        "page_count": doc.page_count,
-        "pages": [{"page_no": p, "text": t} for p, t in doc.pages],
-        "tables": [
-            {
-                "page_no": t.page_no,
-                "caption": t.caption,
-                "grid": t.grid,
-            }
-            for t in doc.tables
-        ],
-    }
-
-
-def _write(doc: ParsedDocument, out_dir: Path) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "document.md").write_text(doc.markdown)
-    (out_dir / "document.json").write_text(
-        json.dumps(_serialise(doc), ensure_ascii=False, indent=2)
-    )
+def _write(doc, out_dir: Path) -> None:
+    write_parsed(doc, out_dir)
     console.print(
         f"[green]+[/green] {doc.doc_id}: {doc.page_count}pp, "
         f"{len(doc.pages)} text pages, {len(doc.tables)} tables -> {out_dir}"

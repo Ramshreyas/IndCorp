@@ -18,6 +18,8 @@ excluded at P1 and never reach this layer; `text_layer=partial` documents still 
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,6 +88,35 @@ class ParsedDocument:
 
     def text_for_page(self, page_no: int) -> str:
         return "\n".join(t for p, t in self.pages if p == page_no)
+
+
+def to_dict(doc: ParsedDocument) -> dict:
+    """A stable JSON shape for the parser output (feeds P3)."""
+    return {
+        "doc_id": doc.doc_id,
+        "sha256": doc.sha256,
+        "page_count": doc.page_count,
+        "pages": [{"page_no": p, "text": t} for p, t in doc.pages],
+        "tables": [
+            {"page_no": t.page_no, "caption": t.caption, "grid": t.grid} for t in doc.tables
+        ],
+    }
+
+
+def write_parsed(doc: ParsedDocument, out_dir: Path) -> None:
+    """Write `document.md` + `document.json` atomically (crash-safe / resumable).
+
+    Both files are written to a `.tmp` sibling and renamed into place, so a crash
+    mid-write can only leave a `.tmp`, never a half-written final file. Existence of
+    `document.json` is therefore a reliable "already parsed" marker for the batch run.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md_tmp = out_dir / "document.md.tmp"
+    json_tmp = out_dir / "document.json.tmp"
+    md_tmp.write_text(doc.markdown)
+    json_tmp.write_text(json.dumps(to_dict(doc), ensure_ascii=False, indent=2))
+    os.replace(md_tmp, out_dir / "document.md")
+    os.replace(json_tmp, out_dir / "document.json")
 
 
 def parse_pdf_bytes(body: bytes, *, doc_id: str = "") -> ParsedDocument:
