@@ -73,13 +73,13 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Continue P2: batch-parse the corpus.** The Docling parser is built (`parse.py` +
-   `08_parse.py`) and verified on the JSW p350 rotated-header table. Next: batch-parse
-   the 1,947 born-digital documents, measure throughput and table-recovery accuracy
-   (don't assume), then chapter segmentation (Schedule VI) + boilerplate / near-dup
-   detection. Known hard cases: `wog-technologies-limited` (18 text-free pages of 504),
-   the Aarvee 3-page addendum, `prakash-steelage-limited` (excluded `unreadable` — do
-   not hand it to Docling).
+1. **P2 batch parse is running** (`09_parse_batch.py --workers 4`, launched 2026-11-25
+   ~20:30Z): 1,947 in-corpus docs, ~740k pages, est. ~8 h. Monitor via
+   `find data/parsed -name document.json | wc -l` (ground truth) and
+   `tail -f runs/2026-11-25-parse-batch/parse.log`. **4 workers is the memory ceiling**
+   — Docling holds ~10 GB/worker; 6 workers swapped (log "got wrong" 3). After it
+   finishes: measure table-recovery accuracy (don't assume), then chapter segmentation
+   (Schedule VI) + boilerplate / near-dup detection.
 2. Fix the classification gap deferred during the crawl (now safe — no crawl is live):
    the title filter misses "Public Notice", "ad", "Abridged Prospectus", and bare
    1-page "DRHP" labels, so ~18 of the 20 `no_text_layer` records were downloaded and
@@ -170,6 +170,10 @@ full-corpus scale.
    is still a bug report: an exception in `probe_pdf` is a result that must be recorded,
    never a reason to silently leave a year incomplete. The missing `.done` marker was
    the tell — trust the markers, not "it looked finished".
+3. **Docling's per-worker memory is ~10 GB, not 1-2 GB.** The first batch launch used 6
+   workers on a 62 GB box and hit swap (7 GB) within minutes; each worker's RSS climbed
+   to 7-11 GB. Restarted at 4 workers (~10 GB each, ~20 GB headroom, no swap growth).
+   Lesson: measure a pipeline step's memory at n=1 before scaling the worker count.
 
 **Open / next**
 - Start P2 (Docling, D27) against the 1,947-document born-digital corpus.

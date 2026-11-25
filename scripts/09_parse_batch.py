@@ -33,6 +33,11 @@ from indcorp.ingest.parse import parse_pdf_path, write_parsed
 app = typer.Typer(add_completion=False, help=__doc__, no_args_is_help=True)
 console = Console()
 
+# Progress goes to a log file when run unattended; force line-buffering so `+` lines
+# are visible in `tail -f` instead of sitting in a block buffer until exit.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(line_buffering=True)
+
 
 def _is_done(out_dir: Path) -> bool:
     # `write_parsed` renames document.json into place atomically, so existence is a
