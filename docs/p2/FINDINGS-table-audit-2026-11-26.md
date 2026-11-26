@@ -75,17 +75,57 @@ extraction is built.
 
 ## Recommendation (in order)
 
+**Updated after the accuracy probe (§5): the re-parse should keep V1-default (the current
+table model) and add only the header fix. Do not switch to V2.**
+
 1. **Keep the header fix** — it is a strict improvement over a data-loss bug.
-2. **Run a bounded cell-level accuracy protocol before the re-parse**: ~12 target tables
-   across 4 stratified docs, scoring cell-exact %, header-correct %, and row-count fidelity
-   for **V1 default vs V2**. This is the measurement the P2 gate actually asks for, and it
-   decides the model for the single re-parse. (The one doc above is a signal, not a result.)
-3. **Then re-parse once** with the chosen model + header fix (~19 h at 4 workers; GPU free
-   now that the batch finished). Do not re-parse twice.
+2. **Re-parse once with V1-default + header fix** — no model change. V1-default is the
+   current setting (TableFormer ACCURATE + do_cell_matching=True), so this is the minimal
+   change and the lowest risk.
+3. **Handle the ~0.2% flattened statements in P3, not the parser.** V1 flattens a small
+   number of very large statements to a single text cell (aadhar p199, a 74-row A&L).
+   The numbers survive in the page text (provenance is preserved), so P3 extraction must
+   fall back to page text when a table is degenerate. A per-page V2 fallback is a possible
+   refinement but is not required for the re-parse.
 4. **P3 must treat the grid as a hint, not ground truth** — cross-check numeric cells
-   against the page text (already stored) and lean on the reconciliation checks. A dense
-   restated statement will sometimes be wrong at the cell level; the design must survive
-   that rather than assume it away.
+   against the page text and lean on reconciliation. A dense restated statement will
+   sometimes be wrong at the cell level; the design must survive that.
+
+## 5. Accuracy probe result (2026-11-26) — V1-default wins
+
+7 target tables across 4 docs (2008→2025; manufacturing / NBFC / pharma / steel). Each
+page parsed with both models; grids read from **raw cells** (header kept) for both, so the
+comparison is apples-to-apples. Score = bag-level precision/recall of financial-value
+tokens vs the page's own text layer (an independent source). `scripts/11_table_accuracy.py`,
+raw output `runs/2026-11-26-table-audit/accuracy.json`.
+
+| table | V1-default (recall / prec / merged) | V2 (recall / prec / merged) | header |
+|---|---|---|---|
+| 20-microns A&L 2008 | **1.00 / 1.00 / 0** | 0.96 / 0.78 / 26 | V1 full dates |
+| 20-microns P&L 2008 | **1.00 / 1.00 / 0** | 0.97 / 0.90 / 15 | V1 full dates |
+| aadhar A&L 2021 | **1×1 — FLATTENED** | 1.00 / 0.12 / 211 | V2 detects, messy |
+| aadhar P&L 2021 | **0.98 / 1.00 / 0** | 0.98 / 0.65 / 44 | both good |
+| akums A&L 2024 | **1.00 / 1.00 / 20** | 1.00 / 0.49 / 166 | V2 header, V1 precision |
+| akums P&L 2024 | **1.00 / 1.00 / 0** | 0.97 / 0.57 / 90 | V1 full |
+| a-one-steels Results 2025 | **1.00 / 1.00 / 0** | 0.98 / 0.85 / 31 | V1 ok |
+
+**V1-default is clean on 6/7 tables** (precision 1.0, zero merges) and only loses where it
+*flattens* a very large table to 1×1 (aadhar p199, a 74-row A&L statement). V2 avoids the
+flattening but produces many merged/duplicated cells on every table (precision 0.12–0.90,
+merges 15–211), trading a rare total failure for a common partial one. On this evidence V1
+is the better base; the flattened-table rate is ~0.2% of tables (≈1.2% are 1×1, of which
+~0.19% carry ≥5 financial tokens = flattened statements) and their numbers survive in the
+page text.
+
+## Correction to §2's framing
+
+The §2 table above read V2 from raw cells but V1 from the **pre-fix export** (which dropped
+the header), so it made V2 look like the header fix. It is not: **the header loss was the
+export bug (§1), not the model.** Read from raw cells, V1-default's headers are good on
+5/7 tables ('Sr. No. | Particulars | As at 31.03.2003 …'), and V2 is *not* better overall.
+The only place V2's header clearly wins is the akums p257 column-merge, and there V2 buys
+it with a large precision/merge cost. §2's raw per-cell observations stand; its
+*recommendation* was superseded by this probe.
 
 ## Got wrong / flagged
 

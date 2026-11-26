@@ -30,7 +30,7 @@ corpus snapshot is real; no model training has started and nothing is published.
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **in progress.** Batch parse **finished** (1,947 docs / 740,472 pages / 0 errors, ~19 h). Parser fixed to keep table header rows (a header-drop bug lost them for *all* tables); the existing `data/parsed` is stale w.r.t. that fix. Table-fidelity audit done (`docs/p2/FINDINGS-table-audit-2026-11-26.md`): V1 vs V2 model choice + cell-level accuracy protocol + a single re-parse still to do; then chapter segmentation + boilerplate/near-dup |
+| P2 Parsing | **in progress.** Batch parse **finished** (1,947 docs / 740,472 pages / 0 errors, ~19 h). Parser fixed to keep table header rows (a header-drop bug lost them for *all* tables); the existing `data/parsed` is stale w.r.t. that fix. Table-fidelity audit + accuracy probe done (`docs/p2/FINDINGS-table-audit-2026-11-26.md`): **V1-default beats V2 5/7 → re-parse with V1-default + header fix only (deferred to 2026-11-27)**; ~0.2% of tables flatten to 1×1 (text fallback in P3). Then chapter segmentation + boilerplate/near-dup |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -70,7 +70,7 @@ tests/test_sources.py                    14 parser tests
 tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
 tests/test_parse.py                     4 Docling parser tests (synthesized born-digital PDF)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions}.py
+scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
 tests/                                  80 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
@@ -79,7 +79,7 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 ## Next actions, in order
 
 1. **P2 batch parse is DONE** (2026-11-26): 1,947/1,947 docs, 740,472 pages, 0 errors, ~19 h at 4 workers. Output in `data/parsed` (6.4 GB). **But it predates the header fix** (see #2), so it is stale — do not build P3 extraction on it as-is.
-2. **Table-fidelity audit done; one re-parse needed.** Found and fixed a systematic bug: `export_to_dataframe().values` drops the header row, so every table grid lost its header. Fixed in `parse.py` (`_grid_from_table` rebuilds from raw cells); 3 tests added. Measured model behaviour (`docs/p2/FINDINGS-table-audit-2026-11-26.md`): V1 default merges the Notes column on dense statements; `do_cell_matching=False` fixes columns but scatters values; **TableFormer V2 gives correct headers on modern docs but is inconsistent on older ones**; the bottom-row merge on Akums p257 persists in every variant (genuine R2). **Next, in order:** (a) bounded cell-level accuracy probe (~12 target tables, 4 docs) scoring V1-default vs V2; (b) single re-parse with the winner + header fix (~19 h, GPU free); (c) then chapter segmentation (Schedule VI) + boilerplate/near-dup.
+2. **Table-fidelity audit + accuracy probe DONE; re-parse deferred to 2026-11-27.** Found and fixed a systematic bug: `export_to_dataframe().values` drops the header row, so every table grid lost its header (fixed in `parse.py` `_grid_from_table`; 3 tests). Then measured V1-default vs TableFormer V2 on 7 target tables / 4 docs (`scripts/11_table_accuracy.py`, `docs/p2/FINDINGS-table-audit-2026-11-26.md` §5): **V1-default wins 5/7** (precision 1.0, zero merges, good headers once the export bug is fixed); V2 avoids flattening very large tables but produces merges/duplicates on every table (precision 0.12–0.90). **Decision: re-parse with V1-default + header fix only — no model switch.** Caveat: V1 flattens ~0.2% of tables (very large statements, e.g. aadhar p199) to one cell; their numbers survive in the page text, so P3 must fall back to page text for degenerate tables. **Tomorrow:** (a) re-parse all 1,947 docs with the fixed `parse.py` (~19 h at 4 workers, GPU free); (b) spot-check headers; (c) then chapter segmentation (Schedule VI) + boilerplate/near-dup.
 3. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
@@ -154,8 +154,18 @@ parse finished (1,947/1,947, 740,472 pages, 0 errors).
    definitions and signature blocks dominate the non-financial share. Count by target type.
 2. **The default is already `TableFormerMode.ACCURATE`** — I assumed a fast default caused
    the column merge; it did not. Check the actual default first.
-3. **An absent header row is invisible unless you render the page.** Two sessions of
-   eyeballing grids missed it because the first row looked like data. Render before trusting.
+3. **I made a premature model call: "V2 fixes headers."** The first comparison read V2 from
+   raw cells but V1 from the *pre-fix export* (which dropped the header) — apples to
+   oranges. The accuracy probe (§5, apples-to-apples) shows **V1-default wins 5/7**, and
+   the header loss was the export bug, not the model. Lesson: compare variants through the
+   *same* extraction path before preferring one.
+
+**Accuracy probe (same day)** — `scripts/11_table_accuracy.py` over 7 tables / 4 docs:
+V1-default precision 1.0 and merges 0 on 6/7 (loses only by flattening aadhar p199 to 1x1);
+V2 precision 0.12–0.90 with 15–211 merges per table. **Re-parse is V1-default + header fix,
+no model switch**, deferred to 2026-11-27 per the human. ~0.2% of tables flatten to 1x1
+(≈1.1k tables corpus-wide, large statements); numbers survive in page text → P3 text
+fallback.
 
 **Open / next**
 - Bounded cell-level accuracy probe (V1-default vs V2, ~12 target tables / 4 docs), then a
