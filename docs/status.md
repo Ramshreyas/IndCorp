@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: **2026-11-26**, session 5.
+Last updated: **2026-11-26**, session 6.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
 *why* (decisions D1–D30), this file holds *where we are and what is next*.
@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 20 `no_text_layer` exclusions, all 1-page ancillary filings — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); full batch parse running (4 workers, ~63% done 2026-11-26). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 15 `no_text_layer` + 5 title-provable `not_an_offer_document` scans (all 1-page ancillary filings, 20 image-only scans in total) — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); full batch parse running (4 workers, ~71% done 2026-11-26 09:52Z). P3 schema still v0.3.0, not v1 (gate: D28).**
 
 No open human decision as of 2026-11-26 — the three calls (v1 test size, BSE, OCR scope)
 are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
@@ -29,7 +29,7 @@ corpus snapshot is real; no model training has started and nothing is published.
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D26 |
-| P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 46 `not_an_offer_document`, 20 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown` |
+| P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **in progress.** Docling parser built (`src/indcorp/ingest/parse.py`) + CLI (`scripts/08_parse.py`): markdown + page-provenance text + 2D tables. Verified on JSW p350 rotated-header table. Batch run, chapter segmentation (Schedule VI), boilerplate / near-duplicate detection still to do |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
@@ -57,6 +57,9 @@ docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; t
                                         pre-2016 detail-page bug; D29 still open
 docs/p1/FINDINGS-crawl-corrupt-pdf-2026-11-25.md  corrupt page-tree crash + fix; final
                                         crawl stats; D30 at full-corpus scale
+docs/p1/FINDINGS-reclassify-2026-11-26.md  audit of the 20 no_text_layer records; below
+                                        classifier run; only 5 title-proven non-offer
+                                        scans moved; filter + D30 contract refined
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
 src/indcorp/ingest/parse.py             P2 Docling parser (D27): markdown + pages + tables
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
@@ -65,35 +68,40 @@ tests/test_sources.py                    14 parser tests
 tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
 tests/test_parse.py                     4 Docling parser tests (synthesized born-digital PDF)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse}.py
+scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  73 passing
+tests/                                  77 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
 1. **P2 batch parse is running** (`09_parse_batch.py --workers 4`, launched 2026-11-25
-   ~20:30Z): 1,947 in-corpus docs, ~740k pages. As of 2026-11-26 08:30Z **~63% done**
-   (1,227 docs / 472k pages), 0 errors, ~7 h to go. Monitor via
-   `find data/parsed -name document.json | wc -l` (ground truth) and
-   `tail -f runs/2026-11-25-parse-batch/parse.log`. **Bottleneck is the GPU, not CPU** —
-   Docling's table model runs on torch→4090 (100% util); the layout model is CPU
-   onnxruntime. **4 workers is the memory ceiling** (~10 GB/worker; 6 workers swapped —
-   log "got wrong" 3). After it finishes: measure table-recovery accuracy (don't
+   ~20:30Z): 1,947 in-corpus docs, ~740k pages. As of 2026-11-26 09:52Z **~71% done**
+   (1,379 docs), 0 errors. Monitor via `find data/parsed -name document.json | wc -l`
+   (ground truth) and `tail -f runs/2026-11-25-parse-batch/parse.log`. **Bottleneck is the
+   GPU, not CPU** — Docling's table model runs on torch→4090 (100% util); the layout model
+   is CPU onnxruntime. **4 workers is the memory ceiling** (~10 GB/worker; 6 workers swapped
+   — log "got wrong" 3). After it finishes: measure table-recovery accuracy (don't
    assume), then chapter segmentation (Schedule VI) + boilerplate / near-dup detection.
-2. Fix the classification gap deferred during the crawl (now safe — no crawl is live):
-   the title filter misses "Public Notice", "ad", "Abridged Prospectus", and bare
-   1-page "DRHP" labels, so ~18 of the 20 `no_text_layer` records were downloaded and
-   then excluded instead of being skipped as `not_an_offer_document`. Re-classify those
-   records post-hoc so the exclusion taxonomy is clean.
+2. ~~Re-classify the `no_text_layer` bucket post-hoc (title-filter gap).~~ **DONE
+   2026-11-26.** The status note's "~18 reclassify as not_an_offer_document" was wrong: a
+   contact-sheet render + one classifier pass showed only **5** are title-proven non-offer
+   scans (Cairn ×2, Spice public notices; Emaar issue ad; Montecarlo objects-update). The
+   other 15 are legitimate `addendum`/`abridged_prospectus` doc-types that happen to be
+   1-page scans — `no_text_layer` is correct for them. Moved the 5, added `"issue ad"` and
+   `"update in the objects"` markers, relaxed the D30 contract to allow absent+not-offer.
+   `no_text_layer` 20→15, `not_an_offer_document` 46→51, exclusions still 69. See
+   `docs/p1/FINDINGS-reclassify-2026-11-26.md`. New one-off: `scripts/10_reclassify_exclusions.py`.
 3. **Do not evaluate anything in the 2025 window** until a release candidate exists —
    AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
 
 **Nothing right now.** All three open calls are closed (D28/D29/D30), and the full crawl
-found **no scanned DRHP** — 20 `no_text_layer` exclusions, all 1-page ancillary filings.
+found **no scanned DRHP** — 20 image-only 1-page scans in total, all ancillary filings
+(15 `no_text_layer` real doc-types lost to a scan + 5 `not_an_offer_document` that are also
+scans, reclassified 2026-11-26).
 D30 does not need re-escalation. The only exclusions that remain are deliberate
 (`not_an_offer_document`), genuine dead links (`fetch_failed` ×2), and one corrupt page
 tree (`unreadable` ×1).
@@ -106,15 +114,17 @@ tree (`unreadable` ×1).
 - **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
   Nothing in v1 may claim scanned-page handling.
 - **D30 holds at full-corpus scale, with a sharper qualification.** 20 documents were
-  excluded `no_text_layer`; **all 20 are 1-page scans and none is a full offer document**
-  (10 addenda, 8 drhp-typed — 4 public notices/ads in the doc_id, 1 a mislabelled
-  addendum, 1 an "update in the objects of the issue", 2 bare 1-page notices — and 2
-  abridged prospectuses). A corpus DRHP is 100–600 pages, so "no scanned *offer
-  document* found" still holds. One further document (`prakash-steelage`) is excluded
-  `unreadable`, not `no_text_layer`: born-digital but a corrupt page tree. Open thread:
-  the title filter let "Public Notice"/"ad"/"Abridged Prospectus"/bare 1-page "DRHP"
-  labels slip into `no_text_layer` instead of `not_an_offer_document` — to be
-  re-classified post-crawl.
+excluded as image-only scans — but **15 are `no_text_layer`** (real doc-types lost to a
+scan: 10 addendum notices, 2 abridged-prospectus application forms, 3 SEBI-labelled
+"DRHP" 1-page scans that are really abridged prospectuses) and **5 are
+`not_an_offer_document`** (public notices / issue ads / an objects-update notice that are
+also scans — reclassified 2026-11-26, `docs/p1/FINDINGS-reclassify-2026-11-26.md`). **All
+20 are 1-page ancillary filings; none is a full offer document.** A corpus DRHP is 100–600
+pages, so "no scanned *offer document* found" still holds. One further document
+(`prakash-steelage`) is excluded `unreadable`, not `no_text_layer`: born-digital but a
+corrupt page tree. The title-filter gap is now closed for the two remaining titles
+(`"issue ad"`, `"update in the objects"`); the 3 SEBI-labelled-"DRHP" abridged-prospectus
+scans cannot be recovered from the title and stay honestly in `no_text_layer`.
 - **The OCR fallback is still unbenchmarked.** D30 descoped it on the grounds that it was
   unjustifiable, not that a VLM was measured on a scan. `wog-technologies` (18 text-free
   pages of 504) is the test case if it is ever revisited.
@@ -133,6 +143,51 @@ tree (`unreadable` ×1).
 ---
 
 # Session log (newest first)
+
+## Session 6 — 2026-11-26 (exclusion taxonomy audit; parse still running)
+
+**Goal:** resume while the P2 batch parse runs; execute status next-action #2 —
+re-classify the `no_text_layer` bucket post-hoc.
+
+**Done**
+- Batch parse health-checked: 1,379/1,947 docs done (~71%), 0 errors, GPU at ~100%. Left
+  running untouched.
+- **Audited all 20 `no_text_layer` records by rendering them to a contact sheet** and
+  looking, not by trusting labels. All 20 are single-page image-only scans; all ancillary
+  (10 addendum notices, 3 public notices, 1 issue ad, 1 objects-update, 3 abridged-
+  prospectus/app-form scans, 2 addendum scans on bare rows). None is a full offer document.
+- **The status note's '~18 should be not_an_offer_document' was wrong — the measured
+  number is 5.** The other 15 are legitimate `addendum`/`abridged_prospectus` doc-types that
+  happen to be 1-page scans; `no_text_layer` is the correct reason (14 born-digital 1-page
+  addenda are already in the corpus, e.g. Aeroflex at 14,706 chars). Re-labelling them
+  would call an addendum 'not an offer document' while 90 addenda sit in the corpus.
+- Extended `_NOT_OFFER_MARKERS` with 'issue ad' and 'update in the objects' (each matched
+  exactly 1 title; 0 false positives on genuine addenda — tested).
+- **Relaxed the D30 contract** in `manifest.py`: `absent iff no_text_layer` became
+  `absent implies excluded (either reason)`, keeping `no_text_layer implies absent`. A
+  public notice can be both a scan and not an offer document; both are now recordable.
+- Wrote `scripts/10_reclassify_exclusions.py` (idempotent, dry-run default), backed up the
+  manifest, moved the 5. **`no_text_layer` 20->15, `not_an_offer_document` 46->51,
+  exclusions still 69, corpus still 1,947, `by_text_layer: absent` still 20.**
+- Findings: `docs/p1/FINDINGS-reclassify-2026-11-26.md`. Tests: 73 -> **77 passing**.
+
+**Got wrong / flagged (the error pattern to inherit)**
+1. **I nearly executed the status note's '~18' without measuring it.** A 'next action' is a
+   hypothesis written by a previous session, not a fact. Checking cost one classifier call
+   per record; not checking would have relabelled 15 real doc-types as non-documents.
+   *Run the classifier before trusting a plan to reclassify by the classifier.*
+2. **I briefly concluded the `addendum` doc_type was contaminated with newspaper ads**
+   because 87 of 90 in-corpus addenda carry 'THIS IS A PUBLIC ANNOUNCEMENT ... NOT A
+   PROSPECTUS' on page 1. It is a page-1 disclaimer; the documents are substantive (18–364
+   pp). Read the whole document's shape, not one disclaimer line.
+3. **A number repeated in three docs ('20 `no_text_layer`') was stale as soon as the rule
+   under it changed.** Recompute on rule change; do not let a count outlive its definition.
+
+**Open / next**
+- Parse still running -> when done: measure table-recovery accuracy, then chapter
+  segmentation + boilerplate/near-dup detection (next action #1).
+- Note: 3 records are SEBI-labelled 'DRHP' but are 1-page abridged-prospectus scans —
+  unfixable from the title (would need OCR, which D30 excludes). Recorded, not guessed.
 
 ## Session 5 — 2026-11-25 (crawl completion + corrupt-PDF fix)
 

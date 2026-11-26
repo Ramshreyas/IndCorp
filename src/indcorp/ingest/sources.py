@@ -505,12 +505,24 @@ _DOC_MARKERS: list[tuple[str, DocType]] = [
 # Titles that are filings but not offer documents. Observed 2026-11-21: these are
 # single-page scans (corrigenda, public announcements), so counting them as DRHPs both
 # mistyped them and made the exclusion rate look like a scanning problem.
+#
+# Extended 2026-11-26 after auditing the 20 `no_text_layer` records. Three markers were
+# missing from the live titles and let those filings be downloaded before being
+# excluded as scans:
+#   * "issue ad"            — `Emaar MGF Land Limited - Public Issue - Revised Issue Ad`
+#   * "update in the objects" — `Montecarlo Limited - Update in the objects of the issue`
+#   ("public notice" was already present, but the Cairn/Spice records predate it and
+#    were still sitting in the manifest as no_text_layer — see script 10.)
+# Each new marker matched exactly one title in the frozen corpus, so the false-positive
+# surface is nil.
 _NOT_OFFER_MARKERS = (
     "corrigendum",
     "public announcement",
     "public notice",
     "notice to investors",
     "issue advertisement",
+    "issue ad",
+    "update in the objects",
     "advertisement",
     "press release",
 )

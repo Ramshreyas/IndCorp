@@ -122,6 +122,33 @@ def test_scanned_document_is_recorded_with_a_reason():
     assert rec.in_corpus is False
 
 
+def test_a_scan_that_is_also_not_an_offer_document_is_allowed():
+    """A newspaper public notice is both image-only *and* not an offer document.
+
+    D30's real invariant is "an absent layer must be excluded", not "by exactly one
+    reason". Refined 2026-11-26 when five 1-page public notices / issue ads were moved
+    from `no_text_layer` to `not_an_offer_document` (see script 10).
+    """
+    rec = make(
+        "public_notice_2007_drhp_v1",
+        text_layer=TextLayer.ABSENT,
+        excluded_reason=ExclusionReason.NOT_AN_OFFER_DOCUMENT,
+    )
+    assert rec.in_corpus is False
+    assert rec.excluded_reason is ExclusionReason.NOT_AN_OFFER_DOCUMENT
+
+
+def test_a_not_an_offer_document_scan_still_cannot_enter_the_corpus():
+    """Relaxing the biconditional must not re-open the OCR hole: absent is never
+    in-corpus, whatever reason excludes it."""
+    rec = make(
+        "advertisement_2008_drhp_v1",
+        text_layer=TextLayer.ABSENT,
+        excluded_reason=ExclusionReason.NOT_AN_OFFER_DOCUMENT,
+    )
+    assert rec.in_corpus is False
+
+
 def test_partial_text_layer_stays_in_the_corpus():
     """A mixed scan has usable text; it is flagged, not excluded (D30)."""
     rec = make("mixed_2024_drhp_v1", text_layer=TextLayer.PARTIAL)

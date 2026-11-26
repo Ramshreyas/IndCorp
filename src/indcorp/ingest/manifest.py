@@ -134,15 +134,21 @@ class DocumentRecord(BaseModel):
         corpus pretending to be parseable. The two directions are both errors: an
         ABSENT layer that is not excluded, and an exclusion that claims no_text_layer
         for a document that has text.
+
+        A scanned document that is *also* not an offer document (a newspaper public
+        notice, an issue advertisement) is recorded as `not_an_offer_document` with
+        `text_layer=absent`. Both facts are true and the primary reason is that it was
+        never a corpus candidate. The D30 invariant that actually matters is only that
+        an absent layer must be *excluded* — not that one specific reason is used to
+        exclude it. (Refined 2026-11-26; see docs/p1/FINDINGS-reclassify-2026-11-26.md.)
         """
         no_layer = self.text_layer is TextLayer.ABSENT
-        excluded_as_no_layer = self.excluded_reason is ExclusionReason.NO_TEXT_LAYER
-        if no_layer and not excluded_as_no_layer:
+        if no_layer and self.excluded_reason is None:
             raise ValueError(
-                "D30: text_layer=absent must be excluded as no_text_layer — "
-                "v1 has no OCR path, so this document cannot enter the corpus"
+                "D30: text_layer=absent must be excluded — v1 has no OCR path, so "
+                "this document cannot enter the corpus"
             )
-        if excluded_as_no_layer and not no_layer:
+        if self.excluded_reason is ExclusionReason.NO_TEXT_LAYER and not no_layer:
             raise ValueError("excluded_reason=no_text_layer requires text_layer=absent")
         return self
 

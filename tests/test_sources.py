@@ -216,6 +216,32 @@ def test_public_notice_and_advertisement_are_not_offer_documents() -> None:
         assert _out_of_scope_reason(title) == "not_an_offer_document"
 
 
+def test_revised_issue_ad_and_objects_update_are_not_offer_documents() -> None:
+    """2026-11-26: two live titles still slipped past the filter when the 20
+    `no_text_layer` records were audited. `Revised Issue Ad` (not the full word
+    'advertisement') and `Update in the objects of the issue` (a corrigendum-like
+    notice) were both downloaded and then excluded as scans."""
+    assert (
+        _out_of_scope_reason("Emaar MGF Land Limited - Public Issue - Revised Issue Ad")
+        == "not_an_offer_document"
+    )
+    assert (
+        _out_of_scope_reason("Montecarlo Limited - Update in the objects of the issue")
+        == "not_an_offer_document"
+    )
+
+
+def test_new_markers_do_not_catch_genuine_addenda() -> None:
+    """The `issue ad` / `update in the objects` markers must not touch an addendum —
+    addenda are a real corpus doc_type (90 in corpus)."""
+    for title in (
+        "Arohan Financial Services Limited - Addendum to DRHP",
+        "Akums Drugs and Pharmaceuticals Limited - Addendum to DRHP",
+        "Some Issuer Limited - DRHP",
+    ):
+        assert _out_of_scope_reason(title) == ""
+
+
 # -- inverted listing labels (2026-11-24) ------------------------------------
 # Six records in the live manifest had an empty issuer name. Cause: these labels put
 # the issuer AFTER the marker, so cutting at the marker returns ''. The consequence was
