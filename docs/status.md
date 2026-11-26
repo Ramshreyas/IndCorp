@@ -174,6 +174,12 @@ full-corpus scale.
    workers on a 62 GB box and hit swap (7 GB) within minutes; each worker's RSS climbed
    to 7-11 GB. Restarted at 4 workers (~10 GB each, ~20 GB headroom, no swap growth).
    Lesson: measure a pipeline step's memory at n=1 before scaling the worker count.
+4. **I called the 4090 "idle" after checking `onnxruntime`'s providers — wrong.** Docling
+   has two backends: the layout model runs on onnxruntime (CPU, no CUDA provider), but
+   the *table-structure model runs on torch*, which auto-detected CUDA. `nvidia-smi`
+   shows the 4090 at 100% util with all 4 workers' table models resident (~10.4 GB) —
+   the GPU is the bottleneck, not the CPU. Lesson: when judging whether a pipeline uses
+   the GPU, check every model's backend, not one library's providers.
 
 **Open / next**
 - Start P2 (Docling, D27) against the 1,947-document born-digital corpus.
