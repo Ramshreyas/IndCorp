@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: **2026-11-25**, session 5.
+Last updated: **2026-11-26**, session 5.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
 *why* (decisions D1–D30), this file holds *where we are and what is next*.
@@ -20,9 +20,9 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 20 `no_text_layer` exclusions, all 1-page ancillary filings — zero scanned offer documents. P2 started — Docling parser built + verified on the JSW p350 rotated-header hard case (D27). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 20 `no_text_layer` exclusions, all 1-page ancillary filings — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); full batch parse running (4 workers, ~63% done 2026-11-26). P3 schema still v0.3.0, not v1 (gate: D28).**
 
-No open human decision as of 2026-11-25 — the three calls (v1 test size, BSE, OCR scope)
+No open human decision as of 2026-11-26 — the three calls (v1 test size, BSE, OCR scope)
 are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
 corpus snapshot is real; no model training has started and nothing is published.
 
@@ -74,12 +74,14 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 ## Next actions, in order
 
 1. **P2 batch parse is running** (`09_parse_batch.py --workers 4`, launched 2026-11-25
-   ~20:30Z): 1,947 in-corpus docs, ~740k pages, est. ~8 h. Monitor via
+   ~20:30Z): 1,947 in-corpus docs, ~740k pages. As of 2026-11-26 08:30Z **~63% done**
+   (1,227 docs / 472k pages), 0 errors, ~7 h to go. Monitor via
    `find data/parsed -name document.json | wc -l` (ground truth) and
-   `tail -f runs/2026-11-25-parse-batch/parse.log`. **4 workers is the memory ceiling**
-   — Docling holds ~10 GB/worker; 6 workers swapped (log "got wrong" 3). After it
-   finishes: measure table-recovery accuracy (don't assume), then chapter segmentation
-   (Schedule VI) + boilerplate / near-dup detection.
+   `tail -f runs/2026-11-25-parse-batch/parse.log`. **Bottleneck is the GPU, not CPU** —
+   Docling's table model runs on torch→4090 (100% util); the layout model is CPU
+   onnxruntime. **4 workers is the memory ceiling** (~10 GB/worker; 6 workers swapped —
+   log "got wrong" 3). After it finishes: measure table-recovery accuracy (don't
+   assume), then chapter segmentation (Schedule VI) + boilerplate / near-dup detection.
 2. Fix the classification gap deferred during the crawl (now safe — no crawl is live):
    the title filter misses "Public Notice", "ad", "Abridged Prospectus", and bare
    1-page "DRHP" labels, so ~18 of the 20 `no_text_layer` records were downloaded and
@@ -160,7 +162,16 @@ full-corpus scale.
   exclude it as `UNREADABLE` (corrupt structure, not a scan). Re-crawled 2010 to rc=0:
   recovered Jan (11) and Feb (5) docs and recorded Prakash Steelage as excluded.
 - Final corpus: **2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21
-  years (2005–2025) marked `.done`.** 69 tests passing (was 33 at session 2).
+  years (2005–2025) marked `.done`.** 73 tests passing (was 33 at session 2).
+- **D29 verified.** The DRHP sub-listing holds 2,292 rows (2004-06-08 → 2026-11-25):
+  2,026 in the 2005–2025 window + 233 × 2026 + 33 × 2004. No coverage hole; the
+  in-window count clears ~2,000.
+- **P2 parser built and verified.** `src/indcorp/ingest/parse.py` (Docling, do_ocr=False,
+  D30) → markdown + page-provenance text + 2D tables; `scripts/08_parse.py` (single doc)
+  + `scripts/09_parse_batch.py` (parallel, idempotent). Verified on JSW p350: all 6 rows
+  + 3 totals correct, only the rotated header labels garble.
+- **Full batch parse launched** (4 workers; see "Next actions"). First tried 6 workers —
+  over-committed RAM (got wrong 3). Throughput ~9.8 pages/s, GPU-bound.
 
 **Got wrong / flagged (the error pattern to inherit)**
 1. I narrated the 18 no_text_layer records by paraphrase ("10 addenda, 1
@@ -182,11 +193,13 @@ full-corpus scale.
    the GPU, check every model's backend, not one library's providers.
 
 **Open / next**
-- Start P2 (Docling, D27) against the 1,947-document born-digital corpus.
+- Wait for the batch parse, then **measure table-recovery accuracy** (don't assume),
+  then chapter segmentation (Schedule VI) + boilerplate / near-dup detection.
 - Re-classify the `no_text_layer` bucket post-hoc (title-filter gap), now safe since no
   crawl is live.
-- Reconcile 2,016 crawl records vs the 2,290 the DRHP sub-listing paginated to (D29) —
-  **done same session:** 2,292 rows = 2,026 in-window + 233 × 2026 + 33 × 2004. No hole.
+- D29 reconciliation — done same session (see above).
+- If full-corpus re-parsing becomes recurring: benchmark `cuda_use_flash_attention2=True`
+  on the 4090 (got wrong 4).
 
 ## Session 4 — 2026-11-21 (part 2: SEBI crawl)
 
