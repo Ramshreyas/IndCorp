@@ -119,6 +119,52 @@ def write_parsed(doc: ParsedDocument, out_dir: Path) -> None:
     os.replace(json_tmp, out_dir / "document.json")
 
 
+def _grid_from_table(t) -> list[list[str]]:
+    """Rebuild a table's 2D grid from its raw cells, **keeping the header row**.
+
+    `TableItem.export_to_dataframe()` uses the header cells as the pandas *column
+    index*, so `df.values` silently drops the header row. On a restated financials
+    statement that is fatal downstream: without the header you cannot tell which
+    column is which period. Measured 2026-11-26 on Akums p258 — the raw table is a
+    correct 42x7 with a full 'Particulars | Notes | Six months ended … | Year ended …'
+    header, but the old extractor emitted 41 rows starting at 'Revenue from operations'.
+
+    Reconstructing from `data.table_cells` keeps every row, header included. Spanned
+    cells (row_span/col_span > 1) keep their text in the anchor cell and leave the
+    covered cells empty, which preserves column alignment without fabricating repeats.
+    """
+    data = t.data
+    n_rows = data.num_rows
+    n_cols = data.num_cols
+    if n_rows <= 0 or n_cols <= 0:
+        return []
+    grid: list[list[str]] = [['' for _ in range(n_cols)] for _ in range(n_rows)]
+    for cell in data.table_cells:
+        r = cell.start_row_offset_idx
+        c = cell.start_col_offset_idx
+        if not (0 <= r < n_rows and 0 <= c < n_cols):
+            continue
+        grid[r][c] = (cell.text or '').strip()
+    return grid
+
+
+def _table_grid(t, doc) -> list[list[str]]:  # type: ignore[no-untyped-def]
+    """Prefer the raw-cell grid (keeps the header); fall back to the dataframe."""
+    try:
+        grid = _grid_from_table(t)
+        if grid:
+            return grid
+    except Exception:  # older/newer docling shape — fall through
+        pass
+    try:
+        df = t.export_to_dataframe(doc=doc)
+    except TypeError:  # older signature without `doc`
+        df = t.export_to_dataframe()
+    # Keep the header row too: prepend the column names as a row.
+    body = df.astype(str).fillna('').values.tolist()
+    return [[str(c) for c in df.columns], *body]
+
+
 def parse_pdf_bytes(body: bytes, *, doc_id: str = "") -> ParsedDocument:
     """Convert PDF bytes to a `ParsedDocument`.
 
@@ -177,10 +223,9 @@ def _to_parsed(doc, *, doc_id: str, sha256: str) -> ParsedDocument:
         if page_no is None:
             continue
         try:
-            df = t.export_to_dataframe(doc=doc)
-        except TypeError:  # older signature without `doc`
-            df = t.export_to_dataframe()
-        grid = df.astype(str).fillna("").values.tolist()
+            grid = _table_grid(t, doc)
+        except Exception:  # a bad table must not lose the whole document
+            grid = []
         tables.append(
             ParsedTable(
                 page_no=page_no,

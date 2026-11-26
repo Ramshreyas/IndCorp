@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 15 `no_text_layer` + 5 title-provable `not_an_offer_document` scans (all 1-page ancillary filings, 20 image-only scans in total) — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); full batch parse running (4 workers, ~71% done 2026-11-26 09:52Z). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 15 `no_text_layer` + 5 title-provable `not_an_offer_document` scans (all 1-page ancillary filings, 20 image-only scans in total) — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); **full batch parse finished 2026-11-26 (1,947 docs, 740,472 pages, 0 errors)**; table-fidelity audit done — a header-drop bug was found and fixed, but the parsed corpus predates the fix and needs one re-parse. P3 schema still v0.3.0, not v1 (gate: D28).**
 
 No open human decision as of 2026-11-26 — the three calls (v1 test size, BSE, OCR scope)
 are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
@@ -30,7 +30,7 @@ corpus snapshot is real; no model training has started and nothing is published.
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **in progress.** Docling parser built (`src/indcorp/ingest/parse.py`) + CLI (`scripts/08_parse.py`): markdown + page-provenance text + 2D tables. Verified on JSW p350 rotated-header table. Batch run, chapter segmentation (Schedule VI), boilerplate / near-duplicate detection still to do |
+| P2 Parsing | **in progress.** Batch parse **finished** (1,947 docs / 740,472 pages / 0 errors, ~19 h). Parser fixed to keep table header rows (a header-drop bug lost them for *all* tables); the existing `data/parsed` is stale w.r.t. that fix. Table-fidelity audit done (`docs/p2/FINDINGS-table-audit-2026-11-26.md`): V1 vs V2 model choice + cell-level accuracy protocol + a single re-parse still to do; then chapter segmentation + boilerplate/near-dup |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -60,6 +60,8 @@ docs/p1/FINDINGS-crawl-corrupt-pdf-2026-11-25.md  corrupt page-tree crash + fix;
 docs/p1/FINDINGS-reclassify-2026-11-26.md  audit of the 20 no_text_layer records; below
                                         classifier run; only 5 title-proven non-offer
                                         scans moved; filter + D30 contract refined
+docs/p2/FINDINGS-table-audit-2026-11-26.md  table-fidelity audit: header-drop bug (fixed),
+                                        V1/V2 model comparison, cell-level accuracy plan
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
 src/indcorp/ingest/parse.py             P2 Docling parser (D27): markdown + pages + tables
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
@@ -70,31 +72,15 @@ tests/test_parse.py                     4 Docling parser tests (synthesized born
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  77 passing
+tests/                                  80 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
-1. **P2 batch parse is running** (`09_parse_batch.py --workers 4`, launched 2026-11-25
-   ~20:30Z): 1,947 in-corpus docs, ~740k pages. As of 2026-11-26 09:52Z **~71% done**
-   (1,379 docs), 0 errors. Monitor via `find data/parsed -name document.json | wc -l`
-   (ground truth) and `tail -f runs/2026-11-25-parse-batch/parse.log`. **Bottleneck is the
-   GPU, not CPU** — Docling's table model runs on torch→4090 (100% util); the layout model
-   is CPU onnxruntime. **4 workers is the memory ceiling** (~10 GB/worker; 6 workers swapped
-   — log "got wrong" 3). After it finishes: measure table-recovery accuracy (don't
-   assume), then chapter segmentation (Schedule VI) + boilerplate / near-dup detection.
-2. ~~Re-classify the `no_text_layer` bucket post-hoc (title-filter gap).~~ **DONE
-   2026-11-26.** The status note's "~18 reclassify as not_an_offer_document" was wrong: a
-   contact-sheet render + one classifier pass showed only **5** are title-proven non-offer
-   scans (Cairn ×2, Spice public notices; Emaar issue ad; Montecarlo objects-update). The
-   other 15 are legitimate `addendum`/`abridged_prospectus` doc-types that happen to be
-   1-page scans — `no_text_layer` is correct for them. Moved the 5, added `"issue ad"` and
-   `"update in the objects"` markers, relaxed the D30 contract to allow absent+not-offer.
-   `no_text_layer` 20→15, `not_an_offer_document` 46→51, exclusions still 69. See
-   `docs/p1/FINDINGS-reclassify-2026-11-26.md`. New one-off: `scripts/10_reclassify_exclusions.py`.
-3. **Do not evaluate anything in the 2025 window** until a release candidate exists —
-   AGENTS.md rule 3. Downloading was fine; scoring is not.
+1. **P2 batch parse is DONE** (2026-11-26): 1,947/1,947 docs, 740,472 pages, 0 errors, ~19 h at 4 workers. Output in `data/parsed` (6.4 GB). **But it predates the header fix** (see #2), so it is stale — do not build P3 extraction on it as-is.
+2. **Table-fidelity audit done; one re-parse needed.** Found and fixed a systematic bug: `export_to_dataframe().values` drops the header row, so every table grid lost its header. Fixed in `parse.py` (`_grid_from_table` rebuilds from raw cells); 3 tests added. Measured model behaviour (`docs/p2/FINDINGS-table-audit-2026-11-26.md`): V1 default merges the Notes column on dense statements; `do_cell_matching=False` fixes columns but scatters values; **TableFormer V2 gives correct headers on modern docs but is inconsistent on older ones**; the bottom-row merge on Akums p257 persists in every variant (genuine R2). **Next, in order:** (a) bounded cell-level accuracy probe (~12 target tables, 4 docs) scoring V1-default vs V2; (b) single re-parse with the winner + header fix (~19 h, GPU free); (c) then chapter segmentation (Schedule VI) + boilerplate/near-dup.
+3. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
 
@@ -143,6 +129,38 @@ scans cannot be recovered from the title and stay honestly in `no_text_layer`.
 ---
 
 # Session log (newest first)
+
+## Session 6 (cont.) — 2026-11-26 (P2 table-fidelity audit)
+
+**Goal:** P2 exit gate — measure table recovery (don't assume). Started after the batch
+parse finished (1,947/1,947, 740,472 pages, 0 errors).
+
+**Done**
+- Confirmed parse completion + integrity: 1,947 dirs, 0 missing/extra, all `.json`+`.md`.
+- **Found and fixed a systematic header-drop bug.** `TableItem.export_to_dataframe()`
+  puts the header cells in the pandas *column index*, so `.values` drops the header row —
+  every table grid in the corpus lost its header. Fixed via `_grid_from_table()` (rebuild
+  from raw `data.table_cells`, keep header, anchor spans). Verified on Akums p258; 3 unit
+  tests. **The existing `data/parsed` is now stale and needs one re-parse.**
+- **Rendered target pages and measured** (`docs/p2/FINDINGS-table-audit-2026-11-26.md`):
+  Akums p257 V1-default merges the Notes column (6 vs 7) and merges the two bottom total
+  rows (values concatenated); `do_cell_matching=False` fixes columns but scatters values;
+  **TableFormer V2 gives correct full period headers on modern docs** but misses sub-headers
+  on 2008 docs and found nothing on one ToC page; the bottom-row merge persists everywhere.
+- Documented that `610,923 tables` is inflated by ToC / definition / signature blocks.
+
+**Got wrong / flagged**
+1. **Reported "610,923 tables" as if they were financial tables** — they are not; ToC,
+   definitions and signature blocks dominate the non-financial share. Count by target type.
+2. **The default is already `TableFormerMode.ACCURATE`** — I assumed a fast default caused
+   the column merge; it did not. Check the actual default first.
+3. **An absent header row is invisible unless you render the page.** Two sessions of
+   eyeballing grids missed it because the first row looked like data. Render before trusting.
+
+**Open / next**
+- Bounded cell-level accuracy probe (V1-default vs V2, ~12 target tables / 4 docs), then a
+  **single** re-parse with the winner + header fix (~19 h). Do not re-parse twice.
+- Then chapter segmentation (Schedule VI) + boilerplate/near-dup detection.
 
 ## Session 6 — 2026-11-26 (exclusion taxonomy audit; parse still running)
 
