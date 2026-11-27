@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: **2026-11-26**, session 6.
+Last updated: **2026-11-27**, session 7.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
 *why* (decisions D1–D30), this file holds *where we are and what is next*.
@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 15 `no_text_layer` + 5 title-provable `not_an_offer_document` scans (all 1-page ancillary filings, 20 image-only scans in total) — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); **full batch parse finished 2026-11-26 (1,947 docs, 740,472 pages, 0 errors)**; table-fidelity audit done — a header-drop bug was found and fixed, but the parsed corpus predates the fix and needs one re-parse. P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 15 `no_text_layer` + 5 title-provable `not_an_offer_document` scans (all 1-page ancillary filings, 20 image-only scans in total) — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); header-drop bug fixed (`360add1`); **re-parse launched 2026-11-27 (1,947 docs, 4 workers, ~19 h ETA)** after a smoke test confirmed the fix works end-to-end (Akums p258 now emits its full 7-column header). P3 schema still v0.3.0, not v1 (gate: D28).**
 
 No open human decision as of 2026-11-26 — the three calls (v1 test size, BSE, OCR scope)
 are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
@@ -30,7 +30,7 @@ corpus snapshot is real; no model training has started and nothing is published.
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **in progress.** Batch parse **finished** (1,947 docs / 740,472 pages / 0 errors, ~19 h). Parser fixed to keep table header rows (a header-drop bug lost them for *all* tables); the existing `data/parsed` is stale w.r.t. that fix. Table-fidelity audit + accuracy probe done (`docs/p2/FINDINGS-table-audit-2026-11-26.md`): **V1-default beats V2 5/7 → re-parse with V1-default + header fix only (deferred to 2026-11-27)**; ~0.2% of tables flatten to 1×1 (text fallback in P3). Then chapter segmentation + boilerplate/near-dup |
+| P2 Parsing | **in progress.** Header-drop bug fixed (`360add1`); **re-parse running** (1,947 docs, 4 workers, ~19 h ETA, launched 2026-11-27). Smoke test confirmed the fix end-to-end (Akums p258 full 7-column header). Stale output saved to `data/parsed.pre-header-fix` (6.4 GB fallback). V1-default chosen over V2 (5/7). **Chapter segmentation built + validated** (`docs/p2/FINDINGS-sections-2026-11-27.md`): ToC-anchored + page-label map, **98.1% title-on-start-page, 99.2% median coverage** (n=396). Next: boilerplate/near-dup detection |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -52,6 +52,8 @@ docs/schema/v0.3/FINDINGS-v03.md        Offer share-count fields, deferred share
 docs/schema/claims.jsonl                machine-readable claims ledger (14 rows)
 docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 contradicted
 docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
+docs/p2/FINDINGS-table-audit-2026-11-26.md  table header-drop bug (fixed), V1 beats V2
+docs/p2/FINDINGS-sections-2026-11-27.md  chapter segmentation: method + 98.1% title-match
 docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
 docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
                                         pre-2016 detail-page bug; D29 still open
@@ -64,11 +66,13 @@ docs/p2/FINDINGS-table-audit-2026-11-26.md  table-fidelity audit: header-drop bu
                                         V1/V2 model comparison, cell-level accuracy plan
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
 src/indcorp/ingest/parse.py             P2 Docling parser (D27): markdown + pages + tables
+src/indcorp/ingest/sections.py          P2 chapter segmentation (ToC + page-label map, fallback)
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
                                         incl. real 2013 pages with relative iframes)
 tests/test_sources.py                    14 parser tests
 tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
 tests/test_parse.py                     4 Docling parser tests (synthesized born-digital PDF)
+tests/test_sections.py                  17 chapter-segmentation tests
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
@@ -78,9 +82,11 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **P2 batch parse is DONE** (2026-11-26): 1,947/1,947 docs, 740,472 pages, 0 errors, ~19 h at 4 workers. Output in `data/parsed` (6.4 GB). **But it predates the header fix** (see #2), so it is stale — do not build P3 extraction on it as-is.
-2. **Table-fidelity audit + accuracy probe DONE; re-parse deferred to 2026-11-27.** Found and fixed a systematic bug: `export_to_dataframe().values` drops the header row, so every table grid lost its header (fixed in `parse.py` `_grid_from_table`; 3 tests). Then measured V1-default vs TableFormer V2 on 7 target tables / 4 docs (`scripts/11_table_accuracy.py`, `docs/p2/FINDINGS-table-audit-2026-11-26.md` §5): **V1-default wins 5/7** (precision 1.0, zero merges, good headers once the export bug is fixed); V2 avoids flattening very large tables but produces merges/duplicates on every table (precision 0.12–0.90). **Decision: re-parse with V1-default + header fix only — no model switch.** Caveat: V1 flattens ~0.2% of tables (very large statements, e.g. aadhar p199) to one cell; their numbers survive in the page text, so P3 must fall back to page text for degenerate tables. **Tomorrow:** (a) re-parse all 1,947 docs with the fixed `parse.py` (~19 h at 4 workers, GPU free); (b) spot-check headers; (c) then chapter segmentation (Schedule VI) + boilerplate/near-dup.
-3. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
+1. **Re-parse is RUNNING** (launched 2026-11-27 ~09:22, PID 24985): 1,947/1,947 docs, 4 workers, ~19 h ETA. Output → `data/parsed`, log → `runs/2026-11-27-reparse/parse.log`. Old output is at `data/parsed.pre-header-fix` — delete it only after spot-checking headers. The header fix is already verified end-to-end (Akums p258 full 7-column header; smoke test above).
+2. **Chapter segmentation is BUILT + validated** (2026-11-27): `src/indcorp/ingest/sections.py`, `scripts/12_segment.py`, `tests/test_sections.py` (17 tests). ToC-anchored + printed-page-label map + page-heading labels, with a heading-detection fallback. Measured on a random 400-doc sample: **98.1% of section spans have their title on the start page, 99.2% median page coverage**, 0 docs left unsegmented except ~0.5% corrupt-text docs (`docs/p2/FINDINGS-sections-2026-11-27.md`). **After the re-parse finishes:** run `scripts/12_segment.py` over `data/parsed` → `data/sections/` (current validation ran on `data/parsed.pre-header-fix`). Then P3 uses `section_for_page()` to chunk by chapter.
+3. **Then boilerplate / near-dup detection** (R5/R6).
+4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). Text exists so P1's probe called them born-digital, but it is unusable. A text-*quality* gate is not yet part of `probe_pdf`; at 0.5% it does not threaten the corpus, but P3 extraction must not be blamed for it. Recorded, not fixed.
+5. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
 
@@ -129,6 +135,45 @@ scans cannot be recovered from the title and stay honestly in `no_text_layer`.
 ---
 
 # Session log (newest first)
+
+## Session 7 — 2026-11-27 (re-parse launch + chapter segmentation scoping)
+
+**Goal:** execute the deferred re-parse (V1-default + header fix) and start the next P2 step.
+
+**Done**
+- Confirmed state: git clean at `fded10e`, 80 tests passing, manifest 2,016 records / 1,947 in corpus.
+- Smoke-tested the committed header fix on Akums `2024-02-13` (467pp, 423 tables): p258 now emits the full 7-column header as row 0 (`Particulars | Notes | Six months period ended 30 September 2023 | …`) with `Revenue from operations` as row 1 — the fix works end-to-end. p257's column-merge is the known V1-default model limitation, not the bug.
+- Set aside stale `data/parsed` → `data/parsed.pre-header-fix` (6.4 GB fallback).
+- **Launched the re-parse** (2026-11-27 ~09:22, PID 24985): `scripts/09_parse_batch.py --workers 4`, all 1,947 docs, output → `data/parsed`, log → `runs/2026-11-27-reparse/parse.log`. Healthy after 2.5 min (5 docs done, GPU 100% / 9.2 GB, 17 GB RAM headroom, swap 0).
+- **Scoped chapter segmentation (Schedule VI).** Docling's `##` headings are too noisy (1,316 in Akums — cover-page `LISTING`/`BOOK RUNNING LEAD MANAGERS`/blank-page artefacts, definition terms). But the **Table of Contents is emitted as a table mapping section title → page number** and is the canonical Schedule VI map: Akums ToC shows Sections I–IX (General / Risk Factors / Introduction / About Our Company / Financial Information / Legal / Offer Information / Description of Equity Shares / Other Information) with sub-sections and start pages.
+
+**Chapter segmentation (built this session)**
+- Wrote `src/indcorp/ingest/sections.py`: a section map from the parser output. Method is
+  three signals — (1) the printed page number is readable from each page's text (present
+  on 88.5% of pages, monotonic), giving a direct PDF→printed map with no offset to fit;
+  (2) the Table of Contents anchors the chapter order (78% of docs); (3) each anchored
+  page's own leading heading names the label, which fixes merged ToC rows. Heading-
+  detection fallback when the ToC is unusable, flagged `fallback=True`.
+- `scripts/12_segment.py` (CLI, idempotent, atomic writes) + `tests/test_sections.py`
+  (17 tests, full suite 80 → **97 passing**).
+- **Measured on a random 400-doc sample (396 with >9pp):** ToC found 78%, fallback 27%,
+  coverage median 99.2% / mean 98.2%, **title-on-start-page 98.1%**, 0 inverted spans.
+  Era behaviour correct: modern SECTION I–IX with chapters rolled up; 2005–08 chapter-only
+  (no SECTION labels, `section_roman=None`, honestly). Findings:
+  `docs/p2/FINDINGS-sections-2026-11-27.md`.
+- **Bugs found and fixed while building:** `[ivxlcdm]+` read "ICICI" as a roman numeral
+  (strict roman syntax now rejects it); a definitions table (also full of dot leaders)
+  was mistaken for the ToC (score rows by "trails in a page token"); coverage reported
+  >100% because spans were summed instead of unioned. Three failing tests turned out to
+  be wrong *expectations*, not bugs ("mix" is roman 1009; 2021 is a legal page number;
+  a `SECTION II: RISK FACTORS` row is a section key, not a chapter key).
+- **Data-quality finding:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer
+  (mojibake, `;#23#23…`). Not a segmentation bug; flagged for P3 / a future probe gate.
+
+**Open / next**
+- Re-parse completes ~2026-11-28 morning; then spot-check headers across a few docs and delete the pre-header-fix fallback.
+- Run `scripts/12_segment.py` over the re-parsed `data/parsed` → `data/sections/` (validation so far ran on `data/parsed.pre-header-fix`).
+- Then boilerplate / near-dup detection (R5/R6).
 
 ## Session 6 (cont.) — 2026-11-26 (P2 table-fidelity audit)
 
