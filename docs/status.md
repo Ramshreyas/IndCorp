@@ -1,9 +1,9 @@
 # Status — read this first
 
-Last updated: **2026-11-28**, session 8.
+Last updated: **2026-11-28**, session 8 (closed). Next session starts at **schema v0.4.0**.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
-*why* (decisions D1–D30), this file holds *where we are and what is next*.
+*why* (decisions D1–D32), this file holds *where we are and what is next*.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3–§4 → the findings notes.
 Reading only this file risks repeating settled decisions; reading only the roadmap risks
@@ -20,7 +20,16 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 engineering complete; the exit gate is SELECTED AND FROZEN (20 pinned docs, 12/12 constraints verified) and its adjudication method is now MODEL-ADJUDICATED per D31 (amends D28): a blind 5-model quorum from families excluding `deepseek/*`, gated on a calibration test the panel must pass first. P3 schema still v0.3.0, not v1.**
+**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, 2005–2025). P2 engineering
+complete; the exit gate is SELECTED AND FROZEN (20 pinned docs, 12/12 D28 constraints
+verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28): a blind
+5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
+gated on a calibration run.**
+
+**Calibration run 1 is VOID** (28/90 calls lost to OpenRouter's in-flight budget), so the
+panel has no authority and the 20-document gate has **not been reached**. The run was still
+useful: the intact-v0.3.0 control produced **8 real schema gaps**, two verified verbatim.
+**Next session starts at schema v0.4.0** — see "Next actions".
 
 **D31 is a real risk, recorded as one.** It reintroduces a weaker form of the circularity
 AGENTS.md rule 2 exists to prevent: models will certify a schema that models will later be
@@ -33,18 +42,19 @@ uncalibrated panel has no authority. Gold labels remain human. The claim D31 lic
 OFS of 3,939,000 shares. Do not use it as the OFS exemplar; the gate's 4 OFS documents are
 detected, not recalled. See `docs/p2/GATE-selection-2026-11-28.md` §3.
 
-No open human decision as of 2026-11-28 — D28/D29/D30 are locked and the full crawl
-closed D29's coverage question. The one new judgement (which side of the kronox
-cross-split near-dup pair to drop) is already settled by D15's "remove near-dups across
-the boundary" rule; the specific doc_ids will be recorded when the split is materialised.
-The corpus snapshot is real; no model training has started and nothing is published.
+**One open human decision:** `ARTIFICIAL_ANALYSIS_API_KEY` must be added for D32
+(data-driven panel selection) — see "Needs the human". Everything else is locked:
+D28/D29/D30 stand, D31 governs the gate, D32 governs the panel.
+
+The corpus snapshot is real (final as of 2026-11-25); no model training has started and
+nothing is published.
 
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). Next: the hand-check (16 read + 4 unseen) |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now a **calibrated 5-model quorum** verdict (D28 as amended by D31), pending O23 calibration pre-registration |
+| P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
+| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0**, 26 tests. **Calibration run 1 VOID** (28/90 throttled) but found **8 real v0.3.0 gaps** — nested `RiskFactor.group_heading`, INR-only `SourceUnit` vs AED/MUR litigation, insurer two-statement `FinancialYear`, consolidated/standalone, capital commitments, secured/unsecured borrowings, `LitigationCase.affects` subsidiary, `RiskFactor.heading` length cap. **Next action: v0.4.0** (`docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §3) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
