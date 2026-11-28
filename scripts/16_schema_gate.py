@@ -38,7 +38,7 @@ import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -303,7 +303,7 @@ def _call(model: str, schema: dict, label: str, body: str, key: str, timeout: fl
     # Reasoning models spend most of the budget on `reasoning_tokens` before emitting a
     # single character of content. At max_tokens=2000 Qwen3.7-max produced 2000 completion
     # tokens and an EMPTY content string. The budget has to cover thinking *plus* answer.
-    for attempt, use_format in enumerate((True, False)):
+    for use_format in (True, False):
         payload: dict = {
             "model": model,
             "messages": messages,
