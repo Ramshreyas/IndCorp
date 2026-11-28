@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: **2026-11-27**, session 7.
+Last updated: **2026-11-28**, session 8.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
 *why* (decisions D1–D30), this file holds *where we are and what is next*.
@@ -20,17 +20,19 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done — the full crawl finished 2026-11-25: 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB, all 21 years 2005–2025 complete. D30 at full-corpus scale: 15 `no_text_layer` + 5 title-provable `not_an_offer_document` scans (all 1-page ancillary filings, 20 image-only scans in total) — zero scanned offer documents. P2 in progress — Docling parser built + verified on the JSW p350 hard case (D27); header-drop bug fixed (`360add1`); **re-parse launched 2026-11-27 (1,947 docs, 4 workers, ~19 h ETA)** after a smoke test confirmed the fix works end-to-end (Akums p258 now emits its full 7-column header). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 mostly done — the re-parse finished 2026-11-28 (1,947 ok, 0 errors, 19.1 h) with the header fix verified end-to-end; chapter segmentation is run over the fresh parse (1,947 docs, 28% fallback, 58,222 sections); and the first text-reuse pass is in (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 — all same-issuer, 1 cross-split; exact-match boilerplate 28.8% of paragraphs/doc. P3 schema still v0.3.0, not v1 (gate: D28).**
 
-No open human decision as of 2026-11-26 — the three calls (v1 test size, BSE, OCR scope)
-are locked as D28/D29/D30, and the full crawl closed D29's open coverage question. The
-corpus snapshot is real; no model training has started and nothing is published.
+No open human decision as of 2026-11-28 — D28/D29/D30 are locked and the full crawl
+closed D29's coverage question. The one new judgement (which side of the kronox
+cross-split near-dup pair to drop) is already settled by D15's "remove near-dups across
+the boundary" rule; the specific doc_ids will be recorded when the split is materialised.
+The corpus snapshot is real; no model training has started and nothing is published.
 
 | Phase | State |
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **in progress.** Header-drop bug fixed (`360add1`); **re-parse running** (1,947 docs, 4 workers, ~19 h ETA, launched 2026-11-27). Smoke test confirmed the fix end-to-end (Akums p258 full 7-column header). Stale output saved to `data/parsed.pre-header-fix` (6.4 GB fallback). V1-default chosen over V2 (5/7). **Chapter segmentation built + validated** (`docs/p2/FINDINGS-sections-2026-11-27.md`): ToC-anchored + page-label map, **98.1% title-on-start-page, 99.2% median coverage** (n=396). Next: boilerplate/near-dup detection |
+| P2 Parsing | **in progress.** Re-parse done (1,947 ok, 0 errors, 19.1 h); header fix verified end-to-end (Akums p258 full 7-column header); stale fallback deleted. **Chapter segmentation run over fresh data** (1,947 docs, 28% fallback, 58,222 sections, 0 errors). **Text reuse (R5/R6) first pass** (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 (1 cross-split), exact-match boilerplate 28.8%/doc. Next: near-identical boilerplate pass + manifest dedup audit |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -54,6 +56,7 @@ docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 con
 docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
 docs/p2/FINDINGS-table-audit-2026-11-26.md  table header-drop bug (fixed), V1 beats V2
 docs/p2/FINDINGS-sections-2026-11-27.md  chapter segmentation: method + 98.1% title-match
+docs/p2/FINDINGS-reuse-2026-11-28.md   text reuse: 32 near-dup pairs, boilerplate 28.8%
 docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
 docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
                                         pre-2016 detail-page bug; D29 still open
@@ -67,25 +70,27 @@ docs/p2/FINDINGS-table-audit-2026-11-26.md  table-fidelity audit: header-drop bu
 src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
 src/indcorp/ingest/parse.py             P2 Docling parser (D27): markdown + pages + tables
 src/indcorp/ingest/sections.py          P2 chapter segmentation (ToC + page-label map, fallback)
+src/indcorp/ingest/shingle.py            P2 text reuse: word shingles, KMV MinHash, boilerplate
 tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
                                         incl. real 2013 pages with relative iframes)
 tests/test_sources.py                    14 parser tests
 tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
 tests/test_parse.py                     4 Docling parser tests (synthesized born-digital PDF)
 tests/test_sections.py                  17 chapter-segmentation tests
+tests/test_shingle.py                   16 text-reuse tests (shingles, KMV, boilerplate)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy}.py
+scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  80 passing
+tests/                                  113 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
-1. **Re-parse is RUNNING** (launched 2026-11-27 ~09:22, PID 24985): 1,947/1,947 docs, 4 workers, ~19 h ETA. Output → `data/parsed`, log → `runs/2026-11-27-reparse/parse.log`. Old output is at `data/parsed.pre-header-fix` — delete it only after spot-checking headers. The header fix is already verified end-to-end (Akums p258 full 7-column header; smoke test above).
-2. **Chapter segmentation is BUILT + validated** (2026-11-27): `src/indcorp/ingest/sections.py`, `scripts/12_segment.py`, `tests/test_sections.py` (17 tests). ToC-anchored + printed-page-label map + page-heading labels, with a heading-detection fallback. Measured on a random 400-doc sample: **98.1% of section spans have their title on the start page, 99.2% median page coverage**, 0 docs left unsegmented except ~0.5% corrupt-text docs (`docs/p2/FINDINGS-sections-2026-11-27.md`). **After the re-parse finishes:** run `scripts/12_segment.py` over `data/parsed` → `data/sections/` (current validation ran on `data/parsed.pre-header-fix`). Then P3 uses `section_for_page()` to chunk by chapter.
-3. **Then boilerplate / near-dup detection** (R5/R6).
-4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). Text exists so P1's probe called them born-digital, but it is unusable. A text-*quality* gate is not yet part of `probe_pdf`; at 0.5% it does not threaten the corpus, but P3 extraction must not be blamed for it. Recorded, not fixed.
+1. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`docs/p2/FINDINGS-reuse-2026-11-28.md`; pair list in `runs/2026-11-28-reuse/neardup.txt`).
+2. **Near-identical boilerplate pass** — MinHash/Jaccard clustering of *paragraphs* to lift the boilerplate figure from the exact-match lower bound (28.8%) toward R5's ~60–70% estimate, and produce a token-weighted share. This is the number R6's CPT down-weighting needs.
+3. **Manifest duplicate audit** — 3 of the 4 Jaccard-1.000 pairs look like duplicate listings (`india`/`indian`-renewable same date, `narmada-bio-chem`/`narmada-biochem` spelling variants); confirm the gallantt/genus re-filings too. Dedupe if they are the same filing.
+4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
 5. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
@@ -100,6 +105,10 @@ tree (`unreadable` ×1).
 
 ## Do not treat as settled
 
+- **The 28.8% boilerplate figure is a lower bound (exact match), not R5's near-identical
+  figure.** Exact match cannot see templated text with issuer-specific substitutions; the
+  near-identical (MinHash) paragraph pass is the next step and is not yet measured.
+  Document-level near-dup *is* measured: 32 pairs ≥ 0.7, all same-issuer, 1 cross-split.
 - **The corpus snapshot is final as of 2026-11-25** (2,016 records / 1,947 in corpus).
   It is a snapshot of *what SEBI hosts and is born-digital*, not a claim of completeness
   against the ~2,000 target — see the D29 bullet below.
@@ -135,6 +144,53 @@ scans cannot be recovered from the title and stay honestly in `no_text_layer`.
 ---
 
 # Session log (newest first)
+
+## Session 8 — 2026-11-28 (re-parse finished; text-reuse R5/R6 first pass)
+
+**Goal:** resume after the overnight re-parse, run chapter segmentation over the fresh
+parse, and start boilerplate / near-dup detection (the last outstanding P2 step).
+
+**Done**
+- Confirmed the re-parse finished cleanly: `1947 ok, 0 errors in 1145.7 min` (~19.1 h);
+  all 1,947 dirs have `document.json` + `document.md`. Verified the header fix end-to-end
+  on the fresh output: Akums p258 row 0 = full 7-column header, and spot-checked 5 more
+  docs across eras (2006–2024) — every table's row 0 is a header, not a data row.
+- Deleted the stale `data/parsed.pre-header-fix` fallback (6.4 GB) after the spot-check.
+- **Ran chapter segmentation over the fresh parse** (`scripts/12_segment.py` → `data/sections/`):
+  1,947 ok, 0 errors, **544 fallback (28%)**, 58,222 sections (29.9/doc), 30.1 s.
+- **Built text-reuse primitives** (`src/indcorp/ingest/shingle.py`, 16 tests): Broder
+  10-word shingles, stable `h64` (blake2b), bottom-k (KMV) MinHash with the m/k Jaccard
+  estimator, exact-normalised-paragraph boilerplate counting. `scripts/13_reuse.py`
+  (sketch / neardup / boilerplate; resumable per-doc caches).
+- **Full-corpus text-reuse measurement** (`docs/p2/FINDINGS-reuse-2026-11-28.md`):
+  * near-dup documents at Jaccard ≥ 0.7: **32 pairs, all same-issuer refilings, 1
+    cross-split** (`kronox-lab-sciences` 2023-12-04 train ↔ 2024-01-31 dev, 0.730);
+    4 pairs at 1.000, of which 3 look like manifest duplicates (spelling variants).
+  * boilerplate (exact match): **28.8% of paragraphs/doc at ≥2-doc recurrence** (9.0% at
+    ≥10, 3.0% at ≥50, 1.7% at ≥100); top paragraph in 1,130/1,947 docs (58%).
+  * Verified the top boilerplate is real SEBI-mandated language, not noise.
+- 113 tests passing (was 97). Committed `shingle.py` + tests + script + `uv.lock` sync.
+
+**Got wrong / flagged**
+1. **`head` on a pipeline killed the run before its summary printed.** I piped the ~2-min
+   `neardup` through `| head -60`; `head` closing early sent SIGPIPE upstream, so the
+   "cross-split pairs" and "closest pairs" summaries were never written. Re-ran with full
+   output to a file. *Lesson: capture long-running command output to a file, not through
+   `head` — `head` is a truncating consumer.*
+2. **Three of my test expectations were wrong, not the module** — I wrote "50% overlap"
+   but the construction was Jaccard 1/3, and my example paragraph/table were too short to
+   clear `min_chars=100`. *Lesson: verify the oracle and the inputs before asserting.*
+3. **First draft of `boilerplate_counts` re-streamed a generator (empty on the second
+   pass) and missed per-doc dedup.** Caught in review before it ran. *Lesson: an
+   `Iterable` consumed twice is a bug; materialise or dedupe once.*
+4. **`typer.Option` in argument defaults trips ruff B008** — the same pre-existing pattern
+   as `12_segment.py`/`09_parse_batch.py`; left consistent rather than diverging.
+
+**Open / next**
+- Resolve the kronox cross-split pair (D15) and set a policy for the 0.699 stallion pair.
+- Near-identical boilerplate pass (MinHash on paragraphs) + token-weighted share — the
+  number R6's CPT down-weighting actually needs.
+- Manifest duplicate audit of the 3 Jaccard-1.000 spelling-variant pairs.
 
 ## Session 7 — 2026-11-27 (re-parse launch + chapter segmentation scoping)
 

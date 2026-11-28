@@ -1,0 +1,140 @@
+# Findings — P2 text reuse: near-duplicate documents + boilerplate share (2026-11-28)
+
+**Scope:** R5 (template leakage across the train/dev/test split) and R6 (boilerplate
+dominating CPT) both need the same primitive — turn text into a comparable fingerprint
+and decide when spans/documents are "the same template". This note records the method,
+the full-corpus numbers, and what they mean for the D15 split and for CPT
+down-weighting. Code: `src/indcorp/ingest/shingle.py` (16 tests),
+`scripts/13_reuse.py`, caches in `data/reuse/`.
+
+**Headline:** at Jaccard ≥ 0.7 (D15's threshold), the corpus has **32 near-duplicate
+document pairs — all same-issuer refilings, one of which crosses the train/dev
+boundary**. Exact-normalised boilerplate (a *lower bound*) is **28.8% of paragraphs per
+document** (≥2-doc recurrence); the very top boilerplate paragraph appears in **1,130 of
+1,947 documents (58%)**. The R5 "60–70% boilerplate" estimate is the *near-identical*
+figure, which this note does **not** yet measure — exact match under-counts it.
+
+## 1. Method (three deliberate choices)
+
+1. **Word shingles, not character shingles.** D15's "10-shingle" is Broder's ``w``-shingle
+   (a window of 10 consecutive words). Robust to whitespace/formatting noise; a parser
+   that re-wraps a paragraph should not break the match.
+2. **Bottom-``k`` MinHash (KMV), not permutation MinHash.** Both are MinHash estimators;
+   KMV needs one hash per shingle instead of 128 per shingle. `k = 256`. Jaccard is the
+   ``m/k`` estimator (Beyer et al. 2007). Deterministic: `h64` is blake2b, never the
+   salted `hash()`.
+3. **Exact normalised text for boilerplate.** A paragraph is boilerplate at threshold ``t``
+   if its normalised text (lowercase, `[0-9a-z]` runs only, whitespace-collapsed) appears
+   in ≥ ``t`` distinct documents. Exact match is a defensible *lower bound*; near-identical
+   (MinHash) span matching is the next pass and is not silently substituted for it.
+
+Throughput: sketches for all 1,947 docs in **556 s** (~0.28 s/doc, markdown-read bound,
+resumable per-doc caches). Near-dup pairwise (1.89 M pairs) in **105 s**. Boilerplate
+aggregation in **2.9 s**.
+
+## 2. Near-duplicate documents (D15)
+
+| metric | value |
+|---|---|
+| pairs with Jaccard ≥ 0.7 | **32** |
+| pairs at Jaccard = 1.000 | **4** |
+| cross-split pairs (train↔dev / dev↔test / train↔test) | **1** |
+| cross-*issuer* pairs (two different issuers) | **0** |
+
+**All 32 pairs are the same issuer refiled** (a DRHP re-filed days-to-months later, or
+the same issuer under a spelling variant). No pair unites two different issuers — whole
+documents of distinct issuers sit well below 0.7 even though they share boilerplate.
+
+The four Jaccard-1.000 pairs are worth naming, because three look like **manifest
+duplicates**, not distinct filings:
+
+* `india-renewable-energy-development-agency-limited_2017-12-26` ↔
+  `indian-renewable-energy-development-agency-limited_2017-12-26` — **same date**, issuer
+  name differs only by `india` vs `indian`. Almost certainly the same listing fetched twice.
+* `narmada-bio-chem-limited_2018-10-16` ↔ `narmada-biochem-limited_2018-09-28` — issuer
+  spelling variant, near-identical body.
+* `gallantt-ispat-limited` (2009-12-21 ↔ 2009-12-29) and `genus-paper-products-limited`
+  (2010-03-19 ↔ 2010-04-01) — genuine re-filings 8–13 days apart with unchanged text.
+
+**The one cross-split pair is the leakage D15 exists to catch:**
+
+* `kronox-lab-sciences-limited_2023-12-04_drhp_v1` (train, ≤2023-12-31) ↔
+  `kronox-lab-sciences-limited_2024-01-31_drhp_v1` (dev, 2024 H1), Jaccard **0.730**.
+
+A second pair sits just under the line at 0.699 (`stallion-india-fluorochemicals`
+2023-12-19 ↔ 2024-03-22), so "≥0.7" is not a cliff — near the boundary the ranking
+matters more than the exact threshold.
+
+**Consequence for P3/P4:** near-duplicate removal across the split cannot be
+all-or-nothing at 0.7. The kronox pair must be resolved (drop one side, or move both to
+train) before the dev set is used, and the decision should be recorded with the doc_ids,
+not just a count. The 32-pair list is in `runs/2026-11-28-reuse/neardup.txt`.
+
+## 3. Boilerplate share (R6)
+
+Corpus: 1,947 docs, **3,609,466 distinct paragraphs** (mean ≈ 1,856/doc; paragraphs are
+blank-line-separated markdown blocks ≥ 100 normalised chars).
+
+**Paragraph-frequency histogram** (a paragraph's hash occurring in `n` distinct docs):
+
+| n | paragraphs |
+|---|---|
+| 1 | 2,578,566 (71.4%) |
+| 2 | 170,620 |
+| 3 | 39,960 |
+| 5 | 9,678 |
+| 10 | 1,841 |
+| 50 | 45 |
+| 100 | 9 |
+| 200 | 3 |
+
+**Boilerplate share per document** (fraction of a doc's distinct paragraphs whose hash
+recurs in ≥ `t` docs):
+
+| threshold `t` | mean | median |
+|---|---|---|
+| ≥ 2 docs | **28.8%** | 26.2% |
+| ≥ 10 docs | 9.0% | 8.9% |
+| ≥ 50 docs | 3.0% | 3.0% |
+| ≥ 100 docs | 1.7% | 1.7% |
+
+**What the top boilerplate paragraphs actually are** (verified by reading, not assumed):
+
+* "The Equity Shares have not been and will not be registered, listed or otherwise
+  qualified in any other jurisdiction outside India…" — **1,130 docs (58%)**.
+* "In case of a mutual fund, a separate Bid can be made in respect of each scheme…" — 920.
+* "The Bid cum Application Form is liable to be rejected if the above instructions…" — 851.
+* "…to register himself or herself as the holder of the Equity Shares…" (transfer on
+  death) — 765.
+* "The Underwriting Agreement is dated [●]…" — 484.
+
+All are canonical SEBI-mandated offer-document language. The detector is finding
+template text, not noise.
+
+## 4. What the number means — and what it does not
+
+* **28.8% is a lower bound, and it is the *exact-match* bound.** R5's "60–70% of a DRHP
+  is near-identical boilerplate" describes text that is *templated with issuer-specific
+  substitutions* (issuer name, numbers, dates). Exact match cannot see those; it only
+  sees byte-identical language. The gap between 28.8% and the ~60–70% claim is exactly
+  the near-identical span pass (MinHash on paragraphs, Jaccard ≥ 0.7), which is the next
+  step and is **not** claimed here.
+* **Paragraph-count share ≠ token share.** Long boilerplate blocks (risk-factor lead-ins,
+  disclaimers) are under-weighted by counting paragraphs equally. A token-weighted share
+  belongs in the same pass as near-identical matching.
+* **The 71% single-doc tail is the "real content"** (financials, issuer-specific risk
+  factors, promoter bios). That is the part CPT should actually learn from; R6's
+  down-weighting should target the ≥2-doc and especially the ≥10-doc buckets, not the
+  long tail.
+
+## 5. Next
+
+1. **Resolve the kronox cross-split pair (D15)** — record the decision (drop a side, or
+   move both to train) with doc_ids; extend the same rule to the 0.699 stallion pair by
+   policy, not by rounding.
+2. **Near-identical boilerplate pass** — MinHash/Jaccard clustering of *paragraphs* to
+   lift the boilerplate figure from the exact-match lower bound toward R5's estimate, and
+   produce a token-weighted share. This is the number CPT down-weighting (R6) needs.
+3. **Manifest duplicate audit** — the three Jaccard-1.000 spelling-variant pairs
+   (`india/indian-renewable`, `narmada-bio-chem/biochem`) look like duplicate listings,
+   not distinct filings; confirm against SEBI and dedupe if so.
