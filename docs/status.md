@@ -42,9 +42,10 @@ uncalibrated panel has no authority. Gold labels remain human. The claim D31 lic
 OFS of 3,939,000 shares. Do not use it as the OFS exemplar; the gate's 4 OFS documents are
 detected, not recalled. See `docs/p2/GATE-selection-2026-11-28.md` §3.
 
-**One open human decision:** `ARTIFICIAL_ANALYSIS_API_KEY` must be added for D32
-(data-driven panel selection) — see "Needs the human". Everything else is locked:
-D28/D29/D30 stand, D31 governs the gate, D32 governs the panel.
+**No open human decision.** D28/D29/D30 stand, D31 governs the gate, D32 governs the panel.
+D32's API-key blocker dissolved: AA's **public leaderboard is readable via the web tool**, so
+a dated snapshot suffices (`docs/p3/AA-snapshot-2026-11-28.md`). The key is optional, for a
+scriptable snapshot only.
 
 The corpus snapshot is real (final as of 2026-11-25); no model training has started and
 nothing is published.
@@ -79,6 +80,9 @@ docs/p2/FINDINGS-table-audit-2026-11-26.md  table header-drop bug (fixed), V1 be
 docs/p2/FINDINGS-sections-2026-11-27.md  chapter segmentation: method + 98.1% title-match
 docs/p2/FINDINGS-reuse-2026-11-28.md   text reuse: 32 near-dup pairs, boilerplate 28.8%
 docs/p2/GATE-selection-2026-11-28.md   the 20 D28 gate docs, OFS detector, disclosures
+docs/p3/FINDINGS-gate-calibration-2026-11-28.md  calibration run 1 (VOID) + 8 real v0.3.0 gaps
+docs/p3/GATE-preregistration-2026-11-28.md       frozen protocol + Amendment 1
+docs/p3/AA-snapshot-2026-11-28.md               D32 panel-selection snapshot (no key needed)
 docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
 docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
                                         pre-2016 detail-page bug; D29 still open
@@ -125,7 +129,7 @@ Gating v0.3.0 is wasted work when the evidence already says it must change.
 
 ### Step 2 — re-panel on HF Inference Providers
 4. **Blocked right now: `ARTIFICIAL_ANALYSIS_API_KEY` is not set.** The V2 API and the MCP both return 401; the legacy `/api/v2/data/*` endpoint was retired 2026-11-04 (410). Needed to select the panel per **D32**.
-5. Once the key exists: snapshot AA benchmark scores + prices into a new pre-registration (**D32 binds the snapshot before any verdict**), then build the open-weight panel on HF Inference Providers (`HF_TOKEN` is set) — Qwen / Kimi / GLM / Llama. **DeepSeek stays excluded** (D31 binding 1: the draftsman is a DeepSeek model).
+5. **Take a fresh AA snapshot** (public leaderboard, no key — see `docs/p3/AA-snapshot-2026-11-28.md`), **join it against what the chosen provider actually serves**, and commit both into the new pre-registration before any verdict (**D32 binding 1**). Then build the open-weight panel on HF Inference Providers (`HF_TOKEN` is set) — Qwen / Kimi / GLM / Llama. **DeepSeek stays excluded** (D31 binding 1: the draftsman scores 32 on AA's index; V4 Pro scores 23). Note the open-weight route caps panel strength below the frontier tier — record that as a disclosed limitation, not a footnote.
 6. **Re-run calibration against v0.4.0 paired with v0.3.0**, and fix the **C3 marker vocabulary before the run** (pre-registration A1.4) — do not tune it to run 1's outputs.
 
 ### Standing rules, unchanged
@@ -138,14 +142,14 @@ Gating v0.3.0 is wasted work when the evidence already says it must change.
 
 ## Needs the human
 
-**One thing, for the next session.** Add `ARTIFICIAL_ANALYSIS_API_KEY` to `.env` if the
-panel is to be selected per **D32** (data-driven, snapshotted). Both the AA V2 API and the
-MCP return 401 without it, and the legacy `/api/v2/data/*` endpoint was retired 2026-11-04
-(410), so there is no unauthenticated route. Without the key, step 2 falls back to a
-hand-picked panel — which D32 exists to avoid — so it should be an explicit choice, not a
-default.
+**Nothing open.** D32 no longer needs an API key: the AA public leaderboard is readable via
+the web tool and a dated snapshot is committed (`docs/p3/AA-snapshot-2026-11-28.md`). Add
+`ARTIFICIAL_ANALYSIS_API_KEY` only if a *scriptable* snapshot is wanted.
 
-**Nothing else is open.** All three open calls are closed (D28/D29/D30), and the full crawl
+**One thing to know for step 2:** AA's catalogue runs ahead of the serving providers'. On
+2026-11-28 none of AA's top six models appeared on OpenRouter, so panel selection is a
+**two-source join** (AA rank ∩ provider availability) — and the join must be recorded, since
+a panel picked at AA rank #8 for availability is not the panel D32 describes. All three open calls are closed (D28/D29/D30), and the full crawl
 found **no scanned DRHP** — 20 image-only 1-page scans in total, all ancillary filings
 (15 `no_text_layer` real doc-types lost to a scan + 5 `not_an_offer_document` that are also
 scans, reclassified 2026-11-26).
