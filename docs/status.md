@@ -149,7 +149,9 @@ the web tool and a dated snapshot is committed (`docs/p3/AA-snapshot-2026-11-28.
 **One thing to know for step 2:** AA's catalogue runs ahead of the serving providers'. On
 2026-11-28 none of AA's top six models appeared on OpenRouter, so panel selection is a
 **two-source join** (AA rank ∩ provider availability) — and the join must be recorded, since
-a panel picked at AA rank #8 for availability is not the panel D32 describes. All three open calls are closed (D28/D29/D30), and the full crawl
+a panel picked at AA rank #8 for availability is not the panel D32 describes.
+
+For reference, nothing else is outstanding: D28/D29/D30 closed earlier, and the full crawl
 found **no scanned DRHP** — 20 image-only 1-page scans in total, all ancillary filings
 (15 `no_text_layer` real doc-types lost to a scan + 5 `not_an_offer_document` that are also
 scans, reclassified 2026-11-26).
