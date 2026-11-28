@@ -20,7 +20,7 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 mostly done — the re-parse finished 2026-11-28 (1,947 ok, 0 errors, 19.1 h) with the header fix verified end-to-end; chapter segmentation is run over the fresh parse (1,947 docs, 28% fallback, 58,222 sections); and the first text-reuse pass is in (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 — all same-issuer, 1 cross-split; exact-match boilerplate 28.8% of paragraphs/doc. P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 mostly done — the re-parse finished 2026-11-28 (1,947 ok, 0 errors, 19.1 h) with the header fix verified end-to-end; chapter segmentation is run over the fresh parse (1,947 docs, 28% fallback, 58,222 sections); and the text-reuse pass is in (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 (all same-issuer, 1 cross-split); boilerplate **exact 28.8% / near-identical 32.0% at J≥0.7** of paragraphs/doc (52.2% at a loose J≥0.3). P3 schema still v0.3.0, not v1 (gate: D28).**
 
 No open human decision as of 2026-11-28 — D28/D29/D30 are locked and the full crawl
 closed D29's coverage question. The one new judgement (which side of the kronox
@@ -32,7 +32,7 @@ The corpus snapshot is real; no model training has started and nothing is publis
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **in progress.** Re-parse done (1,947 ok, 0 errors, 19.1 h); header fix verified end-to-end (Akums p258 full 7-column header); stale fallback deleted. **Chapter segmentation run over fresh data** (1,947 docs, 28% fallback, 58,222 sections, 0 errors). **Text reuse (R5/R6) first pass** (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 (1 cross-split), exact-match boilerplate 28.8%/doc. Next: near-identical boilerplate pass + manifest dedup audit |
+| P2 Parsing | **in progress.** Re-parse done (1,947 ok, 0 errors, 19.1 h); header fix verified end-to-end; stale fallback deleted. **Chapter segmentation run over fresh data** (1,947 docs, 28% fallback, 58,222 sections). **Text reuse (R5/R6) done** (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 (1 cross-split); boilerplate exact 28.8% / near-identical 32.0% (J≥0.7) / 52.2% (J≥0.3). Next: manifest dedup audit + pick R6 down-weighting definition |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -79,16 +79,16 @@ tests/test_parse.py                     4 Docling parser tests (synthesized born
 tests/test_sections.py                  17 chapter-segmentation tests
 tests/test_shingle.py                   16 text-reuse tests (shingles, KMV, boilerplate)
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse}.py
+scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse,14_boilerplate_minhash}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  113 passing
+tests/                                  115 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order
 
 1. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`docs/p2/FINDINGS-reuse-2026-11-28.md`; pair list in `runs/2026-11-28-reuse/neardup.txt`).
-2. **Near-identical boilerplate pass** — MinHash/Jaccard clustering of *paragraphs* to lift the boilerplate figure from the exact-match lower bound (28.8%) toward R5's ~60–70% estimate, and produce a token-weighted share. This is the number R6's CPT down-weighting needs.
+2. **Pick the R6 down-weighting definition** — J≥0.7 word-weighted (~24% of tokens) is the defensible "same template" line; record the threshold + spread (≥10 docs?). Also decide whether to correct the roadmap's R5/R6 "60–70%" wording to the measured ~32% (lexical).
 3. **Manifest duplicate audit** — 3 of the 4 Jaccard-1.000 pairs look like duplicate listings (`india`/`indian`-renewable same date, `narmada-bio-chem`/`narmada-biochem` spelling variants); confirm the gallantt/genus re-filings too. Dedupe if they are the same filing.
 4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
 5. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
@@ -105,10 +105,12 @@ tree (`unreadable` ×1).
 
 ## Do not treat as settled
 
-- **The 28.8% boilerplate figure is a lower bound (exact match), not R5's near-identical
-  figure.** Exact match cannot see templated text with issuer-specific substitutions; the
-  near-identical (MinHash) paragraph pass is the next step and is not yet measured.
-  Document-level near-dup *is* measured: 32 pairs ≥ 0.7, all same-issuer, 1 cross-split.
+- **Boilerplate is measured two ways now, and neither reaches R5's "60–70%".** Exact
+  (byte-identical) 28.8%; near-identical (10-word-shingle Jaccard ≥ 0.7) 32.0% (24.4%
+  word-weighted); even a loose J≥0.3 is 52.2%. The gap is *semantic* templating, which
+  shingles cannot see — the roadmap's R5/R6 wording should be corrected to the measured
+  lexical figure rather than left as an assumption. Document-level near-dup *is*
+  measured: 32 pairs ≥ 0.7, all same-issuer, 1 cross-split.
 - **The corpus snapshot is final as of 2026-11-25** (2,016 records / 1,947 in corpus).
   It is a snapshot of *what SEBI hosts and is born-digital*, not a claim of completeness
   against the ~2,000 target — see the D29 bullet below.
@@ -169,7 +171,12 @@ parse, and start boilerplate / near-dup detection (the last outstanding P2 step)
   * boilerplate (exact match): **28.8% of paragraphs/doc at ≥2-doc recurrence** (9.0% at
     ≥10, 3.0% at ≥50, 1.7% at ≥100); top paragraph in 1,130/1,947 docs (58%).
   * Verified the top boilerplate is real SEBI-mandated language, not noise.
-- 113 tests passing (was 97). Committed `shingle.py` + tests + script + `uv.lock` sync.
+- **Near-identical boilerplate pass** (`scripts/14_boilerplate_minhash.py`): per-paragraph
+  10-word-shingle sets, anchor LSH + union-find, representative mode (validated to within
+  ~1 pp of exact pairwise). Full corpus: J≥0.7 → **32.0% para / 24.4% word** (≥2 docs),
+  12.3% (≥10), 5.1% (≥50); J≥0.5 → 41.7%; J≥0.3 → 52.2%. **Neither reaches R5's
+  "60–70%" — the estimate is semantic, not lexical.**
+- 115 tests passing (was 97). Committed `shingle.py` + `13_reuse.py` + `14_boilerplate_minhash.py` + tests + docs.
 
 **Got wrong / flagged**
 1. **`head` on a pipeline killed the run before its summary printed.** I piped the ~2-min
@@ -185,11 +192,20 @@ parse, and start boilerplate / near-dup detection (the last outstanding P2 step)
    `Iterable` consumed twice is a bug; materialise or dedupe once.*
 4. **`typer.Option` in argument defaults trips ruff B008** — the same pre-existing pattern
    as `12_segment.py`/`09_parse_batch.py`; left consistent rather than diverging.
+5. **Global-offset bug: I added the *last* doc's flat size instead of the *cumulative*
+   sum**, so paragraph offsets into the concatenated shingle array were wrong (off[-1] =
+   508k vs the true 9.38M on the 60-doc sample) and the clustering silently read the wrong
+   shingles. Caught by the `e - s` uint64-overflow warning before trusting any number.
+   *Lesson: a derived array that must be monotonic deserves a monotonicity assert; the
+   overflow warning was the tell.*
+6. **Full pairwise LSH is ~640M confirmations (one common 10-word shingle appears in
+   13,617 paragraphs).** Switched to representative union (O(anchors) = 28.8M) and
+   validated the ~1 pp undercount against exact pairwise on a 60-doc subset.
 
 **Open / next**
 - Resolve the kronox cross-split pair (D15) and set a policy for the 0.699 stallion pair.
-- Near-identical boilerplate pass (MinHash on paragraphs) + token-weighted share — the
-  number R6's CPT down-weighting actually needs.
+- Pick the R6 down-weighting definition (J≥0.7 word-weighted ~24% is the line) and decide
+  whether to correct the roadmap's R5/R6 "60–70%" wording to the measured ~32% (lexical).
 - Manifest duplicate audit of the 3 Jaccard-1.000 spelling-variant pairs.
 
 ## Session 7 — 2026-11-27 (re-parse launch + chapter segmentation scoping)

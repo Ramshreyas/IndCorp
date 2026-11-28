@@ -120,8 +120,17 @@ def report(
     threshold: float = typer.Option(THRESHOLD, "--threshold"),
     anchors: int = typer.Option(ANCHORS, "--anchors"),
     spread: str = typer.Option(",".join(map(str, SPREAD_THRESHOLDS)), "--spread"),
+    pairwise: bool = typer.Option(False, "--pairwise", help="Exact O(k^2) within buckets (slow, for validation)."),
 ) -> None:
-    """Cluster near-identical paragraphs (anchor LSH + union-find) and report share."""
+    """Cluster near-identical paragraphs (anchor LSH + union-find) and report share.
+
+    Default is *representative* union: within each anchor bucket, every paragraph is
+    confirmed against the bucket's first paragraph only (O(k) per bucket). A paragraph
+    appears in up to ``--anchors`` buckets, so it is tested against up to ``--anchors``
+    representatives — an approximation that under-connects in theory but keeps a full-
+    corpus run to minutes. ``--pairwise`` confirms every pair in each bucket (exact, but
+    ~640M confirmations at full corpus — use only on a subsample).
+    """
     spreads = tuple(int(x) for x in spread.split(",") if x.strip())
     doc_ids, chunks = _load_all(reuse_dir)
     N_docs = len(doc_ids)
@@ -201,19 +210,32 @@ def report(
         size = hi - lo
         if size < 2:
             continue
-        run = para_ids[lo:hi]
-        # same para cannot repeat within a run (its anchors are distinct); docs may.
-        for a in range(size - 1):
-            pi = int(run[a])
-            di = int(para_doc[pi])
-            for b in range(a + 1, size):
-                pj = int(run[b])
-                if para_doc[pj] == di:
+        run = para_ids[lo:hi]  # sorted by para_id (stable sort, insertion order)
+        if pairwise:
+            for a in range(size - 1):
+                pi = int(run[a])
+                di = int(para_doc[pi])
+                for b in range(a + 1, size):
+                    pj = int(run[b])
+                    if para_doc[pj] == di:
+                        continue
+                    if jaccard(pi, pj) >= threshold:
+                        union(pi, pj)
+                        confirmed += 1
+        else:
+            rep = int(run[0])
+            rep_doc = int(para_doc[rep])
+            for j in range(1, size):
+                pj = int(run[j])
+                if para_doc[pj] == rep_doc:
                     continue
-                if jaccard(pi, pj) >= threshold:
-                    union(pi, pj)
+                if jaccard(rep, pj) >= threshold:
+                    union(rep, pj)
                     confirmed += 1
-    console.print(f"confirmed near-dup unions={confirmed} in {time.time() - t0:.1f}s")
+    console.print(
+        f"confirmed near-dup unions={confirmed} (mode={'pairwise' if pairwise else 'representative'}) "
+        f"in {time.time() - t0:.1f}s"
+    )
 
     # Component doc-spread.
     roots = np.array([find(i) for i in range(N)], dtype=np.int64)

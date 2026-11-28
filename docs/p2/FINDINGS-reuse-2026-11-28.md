@@ -4,15 +4,18 @@
 dominating CPT) both need the same primitive — turn text into a comparable fingerprint
 and decide when spans/documents are "the same template". This note records the method,
 the full-corpus numbers, and what they mean for the D15 split and for CPT
-down-weighting. Code: `src/indcorp/ingest/shingle.py` (16 tests),
-`scripts/13_reuse.py`, caches in `data/reuse/`.
+down-weighting. Code: `src/indcorp/ingest/shingle.py` (18 tests),
+`scripts/13_reuse.py` (exact + near-dup docs), `scripts/14_boilerplate_minhash.py`
+(near-identical paragraphs), caches in `data/reuse/`.
 
 **Headline:** at Jaccard ≥ 0.7 (D15's threshold), the corpus has **32 near-duplicate
 document pairs — all same-issuer refilings, one of which crosses the train/dev
-boundary**. Exact-normalised boilerplate (a *lower bound*) is **28.8% of paragraphs per
-document** (≥2-doc recurrence); the very top boilerplate paragraph appears in **1,130 of
-1,947 documents (58%)**. The R5 "60–70% boilerplate" estimate is the *near-identical*
-figure, which this note does **not** yet measure — exact match under-counts it.
+boundary**. Boilerplate measured two ways: exact-normalised (byte-identical) is **28.8%
+of paragraphs/doc** (≥2-doc recurrence), and near-identical (10-word-shingle Jaccard ≥
+0.7) is **32.0%** (24.4% word-weighted). The top boilerplate paragraph appears in
+**1,130 of 1,947 docs (58%)**. The R5 "60–70% boilerplate" estimate is **not reached**
+by lexical near-duplication even at a loose 0.3 threshold (52.2%); the gap is semantic
+templating, which shingles cannot see.
 
 ## 1. Method (three deliberate choices)
 
@@ -111,30 +114,55 @@ recurs in ≥ `t` docs):
 All are canonical SEBI-mandated offer-document language. The detector is finding
 template text, not noise.
 
-## 4. What the number means — and what it does not
+### Near-identical boilerplate (MinHash/Jaccard)
 
-* **28.8% is a lower bound, and it is the *exact-match* bound.** R5's "60–70% of a DRHP
-  is near-identical boilerplate" describes text that is *templated with issuer-specific
-  substitutions* (issuer name, numbers, dates). Exact match cannot see those; it only
-  sees byte-identical language. The gap between 28.8% and the ~60–70% claim is exactly
-  the near-identical span pass (MinHash on paragraphs, Jaccard ≥ 0.7), which is the next
-  step and is **not** claimed here.
-* **Paragraph-count share ≠ token share.** Long boilerplate blocks (risk-factor lead-ins,
-  disclaimers) are under-weighted by counting paragraphs equally. A token-weighted share
-  belongs in the same pass as near-identical matching.
-* **The 71% single-doc tail is the "real content"** (financials, issuer-specific risk
-  factors, promoter bios). That is the part CPT should actually learn from; R6's
-  down-weighting should target the ≥2-doc and especially the ≥10-doc buckets, not the
-  long tail.
+Exact match cannot see a templated paragraph with an issuer name, number or date
+substituted. The near-identical pass fingerprints each distinct paragraph by its set of
+10-word shingles and clusters paragraphs whose shingle-set Jaccard ≥ `J` (anchor LSH +
+union-find, representative mode; validated against exact pairwise to within ~1 pp).
+Spread = the number of distinct documents a near-dup cluster touches.
+
+| J | ≥2 docs (para / word) | ≥10 docs (para / word) | ≥50 docs (para / word) |
+|---|---|---|---|
+| 1.0 (exact) | 28.8% / — | 9.0% / — | 3.0% / — |
+| 0.7 | 32.0% / 24.4% | 12.3% / 8.1% | 5.1% / 3.0% |
+| 0.5 | 41.7% / 35.3% | 20.1% / 16.0% | 10.8% / 8.5% |
+| 0.3 | 52.2% / 47.9% | 31.7% / 29.1% | 23.4% / 22.2% |
+
+Method note: `scripts/14_boilerplate_minhash.py` (`sig` → per-doc `.npz`; `report` → LSH
++ clustering). `N = 3,609,458` paragraphs, 317.7 M shingles. Representative mode does
+28.8 M Jaccard confirmations in ~60 s; exact pairwise is ~640 M (the largest single
+10-word shingle appears in 13,617 paragraphs) and is impractical at full corpus — the
+representative undercount is ~1 pp (14.4% vs 15.5% on a 60-doc validation subset).
+
+## 4. What the number means — and what it corrects
+
+* **The R5 "60–70% boilerplate" estimate is not supported by lexical reuse.** Byte-
+  identical is 28.8%; near-identical at Jaccard ≥ 0.7 is 32.0%; only at a *loose* 0.3
+  threshold (30% of 10-word windows shared) does it reach 52.2% — still short of 60–70%,
+  and 0.3 is arguably no longer "the same template" but "similar legal prose". The gap
+  between lexical reuse and the 60–70% claim is **semantic** templating (same section
+  structure, same *type* of content, different words), which shingles cannot measure.
+* **Word-weighted share is *lower* than paragraph share** (24.4% vs 32.0% at J=0.7):
+  boilerplate paragraphs are shorter than issuer-specific prose. R6's token-level
+  down-weighting therefore targets ~24% of tokens at J≥0.7, ~48% at J≥0.3.
+* **"Re-learning the same paragraph 2,000 times" (R6) is overstated.** Only 45 paragraphs
+  recur verbatim in ≥50 docs and 3 in ≥200. Even near-identical (J≥0.7), only ~5% of
+  paragraphs recur across ≥50 docs. The waste is real (a handful of SEBI-mandated blocks
+  in ~half the corpus) but it is a *narrow* set of blocks, not "most of a DRHP".
+* **The long tail (71% single-doc paragraphs) is the real content** — financials,
+  issuer-specific risk factors, promoter bios. Down-weighting should target the ≥10-doc
+  buckets specifically, not the whole ≥2-doc set.
 
 ## 5. Next
 
 1. **Resolve the kronox cross-split pair (D15)** — record the decision (drop a side, or
    move both to train) with doc_ids; extend the same rule to the 0.699 stallion pair by
    policy, not by rounding.
-2. **Near-identical boilerplate pass** — MinHash/Jaccard clustering of *paragraphs* to
-   lift the boilerplate figure from the exact-match lower bound toward R5's estimate, and
-   produce a token-weighted share. This is the number CPT down-weighting (R6) needs.
+2. **Pick the R6 down-weighting definition** — J≥0.7 word-weighted (~24% of tokens) is
+   the defensible "same template" line; the threshold + spread (≥10 docs?) is now a
+   data-backed decision to record, not guess. Also decide whether the roadmap's R5/R6
+   "60–70%" wording should be corrected to the measured ~32% (lexical).
 3. **Manifest duplicate audit** — the three Jaccard-1.000 spelling-variant pairs
    (`india/indian-renewable`, `narmada-bio-chem/biochem`) look like duplicate listings,
    not distinct filings; confirm against SEBI and dedupe if so.
