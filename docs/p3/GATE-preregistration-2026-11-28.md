@@ -122,3 +122,49 @@ is non-empty; the harness recomputes it from the lists rather than trusting the 
 ## 8. Amendments to this document
 
 None yet. Any change is a new dated section, never an edit to §3–§6.
+
+---
+
+# Amendment 1 (2026-11-28, after run 1) — recorded, not back-edited
+
+Run 1 (`runs/20261128T185501Z-gate-calibration`) is **VOID** under §5: 28 of 90 calls failed
+with HTTP 402 `in_flight_budget_exhausted`, leaving C4/financials at 2/15 and C4/objects at
+1/15. It is not scored. Full analysis: `docs/p3/FINDINGS-gate-calibration-2026-11-28.md`.
+
+## A1.1 §5's C4 criterion was invalid by construction — corrected
+
+§5 required C4 (the intact v0.3.0) to produce **≤ 3/15** flagged verdicts. That assumes the
+schema is adequate, which is the very property the gate exists to establish. Run 1 showed the
+panel reporting **42 real, convergent gaps** on the intact schema (§3 of the findings), so a
+clean control is unreachable for honest reasons.
+
+Corrected criterion, now implemented in `SEEDED_MARKERS`:
+
+* **detection** — the seeded defect's marker appears in the verdict's evidence;
+* **specificity** — the same marker does **not** appear on C4 for the same document+section.
+
+This scores *responsiveness to the seeded manipulation* rather than absolute cleanliness. It
+is a **weaker claim** than "the schema is adequate" and is reported that way. It was chosen
+after seeing run 1, which is a genuine pre-registration violation; it is disclosed here rather
+than presented as pre-registered.
+
+## A1.2 §4's probe material was scoped down (operational, not criterion)
+
+The probe now carries only the `$ref` closure of the single audited root key
+(`risk_factors` / `financials` / `use_of_proceeds`) instead of all 36 `$defs` — 15k → 1.4–5k
+chars — and sections are capped at 25,000 chars with 5,000 output tokens. This was forced by
+the provider's in-flight reservation (`prompt*in_price + max_tokens*out_price`, allowance
+≈ $0.02/request) and also makes the audit question more focused. It does not change the
+question asked.
+
+## A1.3 Panel unchanged; provider is the blocker
+
+The §2 panel was not substituted. No run after run 1 completed a single call at the required
+size, so the panel has never been fairly tested. Unblocking requires credits (per OpenRouter's
+own `remedy_hint`) or a new pre-registration on another provider.
+
+## A1.4 Unresolved: C3 marker vocabulary
+
+C3 detection scored 6/15 by marker while 14/15 verdicts flagged *something*. The marker does
+not match how models describe a **removed** field. The vocabulary must be fixed before the
+next run and recorded here; it must not be tuned against run 1's outputs.

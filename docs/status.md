@@ -786,3 +786,55 @@ Qwen2.5-VL / olmOCR on 10 table-heavy pages, incl. the rotated-header table at
 - No v0.2 yet.
 
 **Next session starts at:** "Write schema v0.2" (action 1 above).
+
+## Session 8 (cont.) — D31 calibration: void, but it found 8 real schema gaps
+
+**Goal:** calibrate the 5-model panel (D31 binding 2) before running the 20-document gate.
+
+**Done**
+- Built `scripts/16_schema_gate.py` + froze `docs/p3/GATE-preregistration-2026-11-28.md`
+  *before* the first call: panel, 4 seeded variants, per-defect probe documents, the prompt
+  verbatim, thresholds (C1–C3 ≥ 12/15 detected; C4 ≤ 3/15).
+- Run 1: 62/90 completed, $7.97. **VOID** — 28 × HTTP 402 left C4/financials at 2/15 and
+  C4/objects at 1/15, below the pre-registered denominator. The panel therefore has no
+  authority and the 20-document gate cannot run.
+- **Detection works where it completed:** C1 (invented `RiskFactor.severity`) **15/15**,
+  C2 (destroyed `source_unit`/`source_value`) **14/15**. C3 marker scored 6/15 although
+  14/15 flagged *something* — a marker-vocabulary artefact, recorded unresolved rather than
+  retro-fitted.
+- **The intact v0.3.0 control produced 42 findings.** Convergent + verbatim-verified gaps:
+  nested `RiskFactor.group_heading` (4/4 families; HDFC Life prints `INTERNAL RISKS` →
+  `Risks Related to Our Business`), INR-only `SourceUnit` vs `AED 5.97 million` /
+  `MUR 0.79 million` (Metropolis), insurer two-primary-statement `FinancialYear`, no
+  consolidated/standalone dimension, capital commitments, secured/unsecured borrowings,
+  `LitigationCase.affects` lacking `subsidiary`, `is_quantified` losing the data.
+- Blocked on the provider, measured precisely: allowance ≈ **$0.02/request**
+  (2k prompt + 1k output → 200; 4k + 2k → 402) while the key holds $242/$250. `workers` 5→1
+  and `Retry-After` honouring both failed (the latter livelocked: failed attempts re-reserve).
+
+**Got wrong / flagged**
+1. **My C4 criterion was invalid by construction.** "The control must produce ≤3 findings"
+   assumes the schema is adequate — the exact property under test. A calibration cannot
+   assume its own conclusion. Corrected to a paired-delta marker test, and the correction is
+   disclosed as a post-hoc amendment in pre-registration Amendment 1, not passed off as
+   pre-registered. *Lesson: a control condition must be something the manipulation can move,
+   not a property you hope holds.*
+2. **My first prompt design could not have passed C1.** Asking only "can the schema represent
+   what the document discloses?" cannot detect an *extra* invented field, because nothing is
+   unrepresented. Caught before running, and fixed by adding direction (B) "unsupported
+   field". *Lesson: check that the seeded defect is detectable through the question asked,
+   before spending on the run.*
+3. **C3's seeded defect is undetectable in a 100%-OFS filing** (no proceeds to allocate).
+   Probing HDFC Life / Metropolis for C3 would have measured the document, not the panel.
+   Probes are now per-defect. *Lesson: a negative test needs a positive-case document.*
+4. **I spent four runs fighting the throttle before measuring it.** Workers, Retry-After,
+   subschema scoping, cheaper models — all tried before taking the size ladder that answered
+   it in one table. *Lesson: measure the constraint before engineering around it.*
+5. **`max_tokens=2000` silently produced empty content** on reasoning models that spent 3,759
+   tokens thinking. Same failure as session 2 with a different cause; the tell was
+   `completion_tokens` at the cap with empty `content`.
+
+**Open / next**
+- Unblock the provider (credits, or re-pre-register an open-weight panel on HF Inference
+  Providers — `HF_TOKEN` is set; DeepSeek must stay excluded).
+- Write v0.4.0 from the 8 gaps, verify each, then re-gate v0.4.0 against v0.3.0.
