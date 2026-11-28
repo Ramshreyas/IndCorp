@@ -20,7 +20,13 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 engineering complete and the exit gate is now SELECTED AND FROZEN: 20 stratified docs pinned in `scripts/15_select_gate.py` + `docs/p2/GATE-selection-2026-11-28.md`, all 12 D28 constraints verified (`verify`). Remaining P2 work is the hand-check itself (16 read + 4 unseen). Round 2 of this session: text reuse measured (32 near-dup pairs, 1 cross-split; boilerplate exact 28.8% / near-identical 32.0%), R6 down-weighting artifact shipped (mean doc weight 0.9135), table fidelity verified at corpus scale (61,723 tables). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 engineering complete; the exit gate is SELECTED AND FROZEN (20 pinned docs, 12/12 constraints verified) and its adjudication method is now MODEL-ADJUDICATED per D31 (amends D28): a blind 5-model quorum from families excluding `deepseek/*`, gated on a calibration test the panel must pass first. P3 schema still v0.3.0, not v1.**
+
+**D31 is a real risk, recorded as one.** It reintroduces a weaker form of the circularity
+AGENTS.md rule 2 exists to prevent: models will certify a schema that models will later be
+graded against. Two guards are binding — the panel excludes the draftsman's family, and an
+uncalibrated panel has no authority. Gold labels remain human. The claim D31 licenses is
+"zero schema changes under a calibrated quorum", never "schema verified".
 
 **Correction (2026-11-28):** the P0 note in the Session 1 log says Studds Accessories was a
 "100% OFS" filing. It is not — its own cover page has a ₹980.00 million fresh issue plus an
@@ -38,7 +44,7 @@ The corpus snapshot is real; no model training has started and nothing is publis
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). Next: the hand-check (16 read + 4 unseen) |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
+| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now a **calibrated 5-model quorum** verdict (D28 as amended by D31), pending O23 calibration pre-registration |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
@@ -95,7 +101,8 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Hand-check the 20 pinned gate documents** (`docs/p2/GATE-selection-2026-11-28.md`). For each of the 16: does it parse cleanly, and does it force a schema change against v0.3.0? Then the 4 unseen, with the schema frozen, counting how many force a change. **D28 is met only when that count is 0.** This is the last P2 exit criterion and the gate on P3.
+1. **Run the D31 schema gate** — 20 pinned docs (`docs/p2/GATE-selection-2026-11-28.md`), judged by a blind 5-model quorum excluding `deepseek/*` (the assistant's family). **Precondition: the calibration protocol (O23) must be pre-registered first** — the panel has to demonstrate it can reject a deliberately broken schema, or its verdict is void. Then: 16 read-visible docs, then the 4 unseen with the schema frozen; **the gate closes only on zero quorum-forced changes.** This is the last P2 exit criterion and the gate on P3.
+2. **Pre-register O23 (calibration)** — which seeded defect kinds (invented field / removed needed field / conflated field), how many trials, and what detection rate makes the panel valid. Fix this *before* seeing any real verdict; otherwise the threshold gets fitted to whatever the panel achieves.
 2. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`pair list: runs/2026-11-28-reuse/neardup.txt`).
 3. **A/B the R6 weighting policy at P4** — flat floor (alpha=0.3) is a mild correction (mean doc weight 0.9135); the largest template is still fed 902×. Compare against sublinear `1/(1+log n)` or a per-template exposure cap (`FINDINGS-reuse-2026-11-28.md` §5).
 4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
