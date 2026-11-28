@@ -139,3 +139,51 @@ it with a large precision/merge cost. §2's raw per-cell observations stand; its
 3. **The default is already `TableFormerMode.ACCURATE`** — I assumed a "fast" default was to
    blame for the column merge; it is not. Check the actual default before proposing to
    change it.
+
+## Follow-up 2026-11-28 — header fix verified at corpus scale
+
+The re-parse finished (1,947 docs, 0 errors) and the header fix was spot-checked by hand
+on 6 documents across eras (2006–2024). This section replaces the *n=7 tables* evidence
+with a corpus-scale measurement over a random 200-doc sample (seed 11, all 200 had
+tables), **61,723 recovered tables**.
+
+| check | count | share |
+|---|---|---|
+| tables | 61,723 | — |
+| flattened to 1×1 | 479 | **0.78%** |
+| degenerate (≤1 row or ≤1 col) | 1,884 | 3.05% |
+| fewer than 4 cells | 1,553 | 2.52% |
+| **completely empty row 0** | **0** | **0.00%** |
+
+The 0.78% 1×1 flatten rate is higher than the 0.2% previously estimated from 7 tables —
+measure more than you sampled. Large financial statements that exceed the 1024-step table
+decode limit are the main contributor; their numbers survive in page text, so P3 has a
+text fallback.
+
+### Was the header-drop bug really fixed everywhere?
+
+An empty-row-0 check is a weak test: the original bug replaced the header with a *data*
+row, which is non-empty. Stronger proxy — row 0 looks like data (≥60% numeric cells) while
+row 1 looks like a header (<30% numeric) — over the 49,563 tables with ≥2 rows and ≥3
+columns:
+
+* row 0 mostly numeric: 2,152 (4.34%)
+* **both conditions (suspicious): 434 (0.88%)**
+
+Reading a random 3 of the 434 showed **all three are false positives**:
+
+* `niraj-cement-structurals` p69 — a continuation of a table across a page break, so page 2
+  legitimately has no header row;
+* `tubeknit-fashions` p80 — row 0 *is* the header (`Client | 2004-2005 | 2003-2004 …`); it
+  reads numeric because the headers are years;
+* `allcargo-global-logistics` p216 — header is `| 31/3/2005 | 30/9/2005`; numeric because
+  they are dates.
+
+So the 0.88% bucket is dominated by (a) headers that are dates/years and (b) multi-page
+continuation tables. **No observed survivor of the header-drop bug.** Stated precisely:
+0/61,723 empty headers, and 0 confirmed header drops in a 3-of-434 audit of the suspicious
+bucket — a bounded claim, not a proof that none exists.
+
+**Known limitation this measurement does not cover:** multi-page financial statements are
+not stitched (each page's table is its own grid), so a continuation page's table correctly
+has no header. Stitching is a P3 extraction concern.
