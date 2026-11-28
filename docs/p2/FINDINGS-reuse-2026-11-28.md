@@ -48,25 +48,38 @@ aggregation in **2.9 s**.
 the same issuer under a spelling variant). No pair unites two different issuers — whole
 documents of distinct issuers sit well below 0.7 even though they share boilerplate.
 
-The four Jaccard-1.000 pairs are worth naming, because three look like **manifest
-duplicates**, not distinct filings:
+**The four Jaccard-1.000 pairs are worth naming, because they are *not* all the same
+kind of thing:**
 
 * `india-renewable-energy-development-agency-limited_2017-12-26` ↔
-  `indian-renewable-energy-development-agency-limited_2017-12-26` — **same date**, issuer
-  name differs only by `india` vs `indian`. Almost certainly the same listing fetched twice.
-* `narmada-bio-chem-limited_2018-10-16` ↔ `narmada-biochem-limited_2018-09-28` — issuer
-  spelling variant, near-identical body.
+  `indian-renewable-energy-development-agency-limited_2017-12-26` — same date, issuer
+  name differs by `india` vs `indian`. **Distinct SEBI files** (7.7 MB vs 10.0 MB, different
+  SHA-256, different `attachdocs` ids), so this is SEBI's listing carrying a typo'd issuer
+  name alongside the correct one — one filing recorded under two titles, or two versions
+  uploaded the same day.
+* `narmada-bio-chem-limited_2018-10-16` ↔ `narmada-biochem-limited_2018-09-28` — distinct
+  files (539 pp each, different sha), 18 days apart: a re-filing under a respelled name.
 * `gallantt-ispat-limited` (2009-12-21 ↔ 2009-12-29) and `genus-paper-products-limited`
-  (2010-03-19 ↔ 2010-04-01) — genuine re-filings 8–13 days apart with unchanged text.
+  (2010-03-19 ↔ 2010-04-01) — distinct files, 8–13 days apart, unchanged text: genuine
+  re-filings.
+
+**Correction (2026-11-28, same session):** an earlier draft of this note called three of
+these "manifest duplicates (duplicate listings)". That was wrong — every pair carries a
+distinct SHA-256, a distinct size and a distinct source URL, so none is a duplicated
+*crawl*. The corpus genuinely holds same-issuer re-filings; that is a real corpus fact
+(the thing near-dup detection exists for), not a manifest bug. The `india`/`indian` pair
+is a SEBI listing artefact worth flagging to the manifest (two titles, one issuer), but it
+is still two distinct documents.
 
 **The one cross-split pair is the leakage D15 exists to catch:**
 
 * `kronox-lab-sciences-limited_2023-12-04_drhp_v1` (train, ≤2023-12-31) ↔
-  `kronox-lab-sciences-limited_2024-01-31_drhp_v1` (dev, 2024 H1), Jaccard **0.730**.
+  `kronox-lab-sciences-limited_2024-01-31_drhp_v1` (dev, 2024 H1), Jaccard **0.730**
+  (382 pp vs 385 pp; distinct files, a genuine revision).
 
 A second pair sits just under the line at 0.699 (`stallion-india-fluorochemicals`
 2023-12-19 ↔ 2024-03-22), so "≥0.7" is not a cliff — near the boundary the ranking
-matters more than the exact threshold.
+matters more than the exact threshold, and the policy should cover both.
 
 **Consequence for P3/P4:** near-duplicate removal across the split cannot be
 all-or-nothing at 0.7. The kronox pair must be resolved (drop one side, or move both to
@@ -220,6 +233,8 @@ better — the 1 M-token template is a real corpus fact, not an artefact of the 
 3. **Correct the roadmap's R5/R6 wording** from the assumed "60–70%" to the measured
    ~32% (lexical, J≥0.7) — done in `roadmap.md` §12 (flagged, wording still to be edited
    in R5/R6 rows by the human if they want the table row itself changed).
-4. **Manifest duplicate audit** — the three Jaccard-1.000 spelling-variant pairs
-   (`india/indian-renewable`, `narmada-bio-chem/biochem`) look like duplicate listings,
-   not distinct filings; confirm against SEBI and dedupe if so.
+4. **Manifest duplicate audit** — ~~the three Jaccard-1.000 spelling-variant pairs look
+   like duplicate listings~~ **done: they are distinct files (distinct SHA-256, size and
+   URL), not duplicates.** Only the `india`/`indian`-renewable pair is a SEBI listing
+   artefact (two titles, one issuer, same date); flag it in the manifest notes, do not
+   delete either record.
