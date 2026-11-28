@@ -154,15 +154,72 @@ representative undercount is ~1 pp (14.4% vs 15.5% on a 60-doc validation subset
   issuer-specific risk factors, promoter bios. Down-weighting should target the ≥10-doc
   buckets specifically, not the whole ≥2-doc set.
 
-## 5. Next
+## 5. The R6 down-weighting artifact (`weights`)
+
+`scripts/14_boilerplate_minhash.py weights` emits the artifact P4 will consume. Policy
+(`shingle.para_weight`, scalar + tested; the script holds a numpy vectorisation pinned to
+it by `tests/test_boilerplate_weights.py`):
+
+```
+spread <= 1        -> weight 1.0     (unique: this is the content the model should learn)
+spread >= 10       -> weight alpha   (template: floor, default alpha = 0.3)
+otherwise          -> linear in (spread-1)/9
+```
+
+**The floor is deliberate, not laziness.** Dropping boilerplate to zero would leave the
+model unable to *reproduce* mandatory disclosure language, which P3 extraction still has
+to quote verbatim for `evidence.quote` (AGENTS.md rule 9). We want the model to see the
+register, just far less often.
+
+### Output
+
+* `data/reuse/doc_weight.json` — doc_id → token-weighted mean weight, plus shares and
+  exposure statistics (the audit trail).
+* `data/reuse/weights/<doc_id>.npz` — per paragraph: `h` (normalised-text hash), `nwords`,
+  `spread`, `weight` (float32). **Keyed by paragraph hash, not by ordinal**, so a future
+tokeniser or citation builder can rejoin on normalised text without depending on our
+parse order.
+
+### Result at alpha=0.3, spread≥10, J≥0.7
+
+| metric | value |
+|---|---|
+| paragraphs fully down-weighted | 12.3% (8.1% of words) |
+| mean doc weight | **0.9135** (median 0.9164) |
+| boilerplate tokens (≥10 docs) | 30.3 M of 360.1 M = **8.4%** |
+| largest template | 902 occurrences, **1,015,608 tokens** (0.28% of the corpus) |
+
+### The honest caveat: a weight floor does not cap exposure
+
+A per-occurrence weight reduces *how much* each sighting contributes; it does not reduce
+*how many times* a block is sighted. The single largest template is still fed to the model
+902 times at weight 0.3 — i.e. an effective 271 repetitions of one 1,127-token block. The
+numbers say `alpha` alone is a **mild** correction (total tokens 360.1 M → 329.0 M, a
+8.6% reduction).
+
+Two real levers exist and are **not yet applied**, because both are token-budget decisions
+that belong to P4, not P2:
+
+1. **Sublinear frequency weighting** — weight ∝ `1/(1 + log(occurrences))` instead of a
+   flat floor. This does cap total exposure per template.
+2. **Per-template exposure cap** — keep at most `k` copies of any cluster in the sampling
+   distribution (deduplicate at the *document* level, not the token level).
+
+Recommendation recorded for P4: start from the measured `alpha=0.3` artifact, then A/B
+sublinear weighting against it. Do not silently raise `alpha` to make the number look
+better — the 1 M-token template is a real corpus fact, not an artefact of the policy.
+
+## 6. Next
 
 1. **Resolve the kronox cross-split pair (D15)** — record the decision (drop a side, or
    move both to train) with doc_ids; extend the same rule to the 0.699 stallion pair by
    policy, not by rounding.
-2. **Pick the R6 down-weighting definition** — J≥0.7 word-weighted (~24% of tokens) is
-   the defensible "same template" line; the threshold + spread (≥10 docs?) is now a
-   data-backed decision to record, not guess. Also decide whether the roadmap's R5/R6
-   "60–70%" wording should be corrected to the measured ~32% (lexical).
-3. **Manifest duplicate audit** — the three Jaccard-1.000 spelling-variant pairs
+2. **A/B the weighting policy at P4** — flat floor (`alpha=0.3`, shipped) vs sublinear
+   `1/(1+log n)` vs a per-template exposure cap. The exposure table above is the baseline
+   to beat.
+3. **Correct the roadmap's R5/R6 wording** from the assumed "60–70%" to the measured
+   ~32% (lexical, J≥0.7) — done in `roadmap.md` §12 (flagged, wording still to be edited
+   in R5/R6 rows by the human if they want the table row itself changed).
+4. **Manifest duplicate audit** — the three Jaccard-1.000 spelling-variant pairs
    (`india/indian-renewable`, `narmada-bio-chem/biochem`) look like duplicate listings,
    not distinct filings; confirm against SEBI and dedupe if so.

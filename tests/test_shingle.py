@@ -29,6 +29,7 @@ from indcorp.ingest.shingle import (  # noqa: E402
     kmv_jaccard,
     kmv_sketch,
     normalize,
+    para_weight,
     paragraph_hashes,
     paragraph_shingles,
     split_paragraphs,
@@ -198,3 +199,37 @@ def test_boilerplate_counts_use_distinct_documents():
     counts = boilerplate_counts(doc_hashes, freq, thresholds=(2, 3))
     assert counts[2] == {"d1": 1, "d2": 1, "d3": 1}  # shared appears in >=2 docs
     assert counts[3] == {"d1": 1, "d2": 1, "d3": 1}  # shared appears in >=3 docs
+
+
+# -- R6 down-weighting policy ------------------------------------------------
+
+
+def test_para_weight_unique_paragraph_gets_full_weight():
+    assert para_weight(1) == 1.0
+    assert para_weight(0) == 1.0  # defensive: no negative weights
+
+
+def test_para_weight_template_hits_floor_at_min_docs():
+    assert para_weight(10, alpha=0.3, min_docs=10) == 0.3
+    assert para_weight(500, alpha=0.3, min_docs=10) == 0.3  # saturates, never rarer
+
+
+def test_para_weight_interpolates_between_unique_and_floor():
+    # min_docs=10 -> spread 5.5 is the midpoint: 1 - 0.7*0.5 = 0.65
+    assert para_weight(1 + 9 * 0.5, alpha=0.3, min_docs=10) == pytest.approx(0.65)
+    lo, hi = para_weight(4), para_weight(7)
+    assert 0.3 < hi < lo < 1.0
+
+
+def test_para_weight_alpha_1_is_noop_and_alpha_0_drops():
+    assert para_weight(50, alpha=1.0) == 1.0
+    assert para_weight(50, alpha=0.0) == 0.0
+
+
+def test_para_weight_rejects_bad_parameters():
+    with pytest.raises(ValueError):
+        para_weight(5, alpha=1.5)
+    with pytest.raises(ValueError):
+        para_weight(5, alpha=-0.1)
+    with pytest.raises(ValueError):
+        para_weight(5, min_docs=1)

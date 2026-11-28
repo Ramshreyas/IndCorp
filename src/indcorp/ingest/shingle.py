@@ -166,3 +166,34 @@ def boilerplate_counts(
         for t in thresholds:
             out[t][doc_id] = sum(1 for h in hs if freq[h] >= t)
     return out
+
+
+def para_weight(spread: int, *, alpha: float = 0.3, min_docs: int = 10) -> float:
+    """CPT down-weighting policy (R6) for a paragraph with document ``spread``.
+
+    ``spread`` is the number of *distinct documents* a near-duplicate cluster touches
+    (see ``scripts/14_boilerplate_minhash.py``). The policy is deliberately blunt and
+    auditable:
+
+    * ``spread <= 1``         -> ``1.0``   — unique to this filing: this is real content,
+      the thing the model should learn.
+    * ``spread >= min_docs``  -> ``alpha`` — a template block seen across many filings;
+      down-weighted to a floor rather than dropped, so the model still sees the
+      register, just far less often.
+    * in between              -> linear in ``(spread - 1) / (min_docs - 1)``.
+
+    The floor matters: dropping boilerplate entirely would leave the model unable to
+    *reproduce* mandatory disclosure language, which P3 extraction still has to quote.
+    """
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError("alpha must be in [0, 1]")
+    if min_docs < 2:
+        raise ValueError("min_docs must be >= 2")
+    if spread >= min_docs:
+        # Branch rather than rely on the arithmetic landing on alpha: 1.0 - (1.0 - 0.3)
+        # is 0.30000000000000004, which would break `weight == alpha` downstream.
+        return alpha
+    if spread <= 1:
+        return 1.0
+    frac = (spread - 1) / (min_docs - 1)
+    return 1.0 - (1.0 - alpha) * frac
