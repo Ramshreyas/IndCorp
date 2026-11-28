@@ -1,0 +1,173 @@
+"""Tests for P2 text-reuse primitives (`shingle.py`).
+
+Locks the comparison contract that near-duplicate detection (D15) and boilerplate
+measurement (R5/R6) rest on:
+
+* normalisation is case- and punctuation-insensitive but preserves digit runs;
+* shingles are Broder ``w``-shingles (windows of ``k`` words), not character n-grams;
+* ``h64`` is deterministic and seedless (stable across processes);
+* bottom-``k`` sketches are the ``k`` smallest distinct hashes, and ``kmv_jaccard`` is
+  the ``m/k`` estimator (identical -> 1.0, disjoint -> 0.0);
+* paragraph splitting treats a table as one unit and drops noise by normalised length;
+* boilerplate counts use *distinct documents*, deduplicating repeats within one doc.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from indcorp.ingest.shingle import (  # noqa: E402
+    boilerplate_counts,
+    h64,
+    hash_freq,
+    kmv_jaccard,
+    kmv_sketch,
+    normalize,
+    paragraph_hashes,
+    split_paragraphs,
+    word_shingles,
+    words,
+)
+
+# -- normalisation -----------------------------------------------------------
+
+
+def test_normalize_lowercases_and_strips_punctuation():
+    assert normalize("  Revenue from Operations, net of Taxes (₹ crore)  ") == (
+        "revenue from operations net of taxes crore"
+    )
+
+
+def test_normalize_preserves_digit_runs():
+    # "21,511.38" -> "21 511 38" (punctuation becomes separators; digits survive)
+    assert normalize("21,511.38") == "21 511 38"
+
+
+def test_words_is_normalized_split():
+    assert words("(a) Issued, Subscribed & Paid-up") == [
+        "a",
+        "issued",
+        "subscribed",
+        "paid",
+        "up",
+    ]
+
+
+# -- shingles ----------------------------------------------------------------
+
+
+def test_word_shingles_windows_of_ten():
+    text = "one two three four five six seven eight nine ten eleven"
+    shingles = list(word_shingles(text, k=10))
+    assert shingles == ["one two three four five six seven eight nine ten",
+                        "two three four five six seven eight nine ten eleven"]
+
+
+def test_word_shingles_short_text_is_empty():
+    assert list(word_shingles("only nine words here that are few")) == []
+    assert list(word_shingles("one two three four five six seven eight nine", k=10)) == []
+
+
+def test_word_shingles_ignore_case_and_punctuation():
+    assert list(word_shingles("Alpha Beta, Gamma Delta Epsilon Zeta Eta Theta Iota Kappa")) == list(
+        word_shingles("alpha beta gamma delta epsilon zeta eta theta iota kappa")
+    )
+
+
+# -- hashing -----------------------------------------------------------------
+
+
+def test_h64_is_deterministic_and_distinguishing():
+    assert h64("risk factors") == h64("risk factors")
+    assert h64("risk factors") != h64("risk factor")
+    assert 0 <= h64("x") < 2**64
+
+
+# -- bottom-k sketches -------------------------------------------------------
+
+
+def test_kmv_sketch_returns_k_smallest_distinct():
+    shingles = [f"shingle {i:05d}" for i in range(1000)]
+    sk = kmv_sketch(shingles, k=64)
+    assert len(sk) == 64
+    assert sk == tuple(sorted(sk))
+    assert sk == tuple(sorted({h64(s) for s in shingles})[:64])
+
+
+def test_kmv_sketch_short_set_is_shorter():
+    sk = kmv_sketch(["a", "b", "c"], k=64)
+    assert len(sk) == 3
+
+
+def test_kmv_jaccard_identical_and_disjoint():
+    a = [f"common-{i}" for i in range(2000)]
+    b = [f"common-{i}" for i in range(2000)]  # identical set
+    sa, sb = kmv_sketch(a), kmv_sketch(b)
+    assert kmv_jaccard(sa, sb) == 1.0
+
+    c = [f"disjoint-{i}" for i in range(2000)]
+    sc = kmv_sketch(c)
+    assert kmv_jaccard(sa, sc) == 0.0
+
+
+def test_kmv_jaccard_partial_overlap_is_reasonable():
+    # |A| = |B| = 2000, |A ∩ B| = 1000, |A union B| = 3000 -> Jaccard = 1/3
+    base = [f"word {i} " * 5 for i in range(2000)]
+    a = base[:1000] + [f"a-only-{i}" for i in range(1000)]
+    b = base[:1000] + [f"b-only-{i}" for i in range(1000)]
+    est = kmv_jaccard(kmv_sketch(a), kmv_sketch(b))
+    assert 0.28 < est < 0.38
+
+
+def test_kmv_jaccard_rejects_short_sketch():
+    with pytest.raises(ValueError):
+        kmv_jaccard(kmv_sketch(["a", "b"]), kmv_sketch(["c", "d"]), k=256)
+
+
+# -- paragraphs --------------------------------------------------------------
+
+
+def test_split_paragraphs_splits_on_blank_lines_and_filters_short():
+    para = "First paragraph with enough words to clear the minimum length filter here " * 5
+    md = f"{para}\n\nshort\n\n| a | b |\n| 1 | 2 |"
+    blocks = list(split_paragraphs(md, min_chars=100))
+    assert len(blocks) == 1
+    assert blocks[0].startswith("First paragraph")
+
+
+def test_split_paragraphs_table_is_one_block():
+    rows = "\n".join(f"| Row {i} | Value {i} |" for i in range(20))
+    table = "| Particulars | Notes |\n" + rows
+    md = "long enough preamble text to make the paragraph pass the filter " * 5 + f"\n\n{table}"
+    blocks = list(split_paragraphs(md, min_chars=100))
+    assert any("Particulars" in b and "Value 19" in b for b in blocks)
+
+
+def test_paragraph_hashes_deduplicate_within_doc():
+    para = "this paragraph is repeated exactly within one document " * 4
+    md = f"{para}\n\n{para}\n\nanother distinct paragraph " * 8
+    hs = paragraph_hashes(md, min_chars=100)
+    assert len(hs) == 2  # repeated paragraph counted once
+
+
+# -- boilerplate counts ------------------------------------------------------
+
+
+def test_boilerplate_counts_use_distinct_documents():
+    shared = h64("shared boilerplate text " * 20)
+    doc_hashes = {
+        "d1": {shared, h64("d1 only " * 20)},
+        "d2": {shared, h64("d2 only " * 20)},
+        "d3": {shared},
+    }
+    freq = hash_freq(doc_hashes)
+    assert freq[shared] == 3
+    counts = boilerplate_counts(doc_hashes, freq, thresholds=(2, 3))
+    assert counts[2] == {"d1": 1, "d2": 1, "d3": 1}  # shared appears in >=2 docs
+    assert counts[3] == {"d1": 1, "d2": 1, "d3": 1}  # shared appears in >=3 docs
