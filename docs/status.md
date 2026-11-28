@@ -99,18 +99,43 @@ tests/                                  123 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
-## Next actions, in order
+## Next actions, in order — the plan agreed for 2026-11-29
 
-1. **Run the D31 schema gate** — 20 pinned docs (`docs/p2/GATE-selection-2026-11-28.md`), judged by a blind 5-model quorum excluding `deepseek/*` (the assistant's family). **Precondition: the calibration protocol (O23) must be pre-registered first** — the panel has to demonstrate it can reject a deliberately broken schema, or its verdict is void. Then: 16 read-visible docs, then the 4 unseen with the schema frozen; **the gate closes only on zero quorum-forced changes.** This is the last P2 exit criterion and the gate on P3.
-2. **Pre-register O23 (calibration)** — which seeded defect kinds (invented field / removed needed field / conflated field), how many trials, and what detection rate makes the panel valid. Fix this *before* seeing any real verdict; otherwise the threshold gets fitted to whatever the panel achieves.
-2. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`pair list: runs/2026-11-28-reuse/neardup.txt`).
-3. **A/B the R6 weighting policy at P4** — flat floor (alpha=0.3) is a mild correction (mean doc weight 0.9135); the largest template is still fed 902×. Compare against sublinear `1/(1+log n)` or a per-template exposure cap (`FINDINGS-reuse-2026-11-28.md` §5).
-4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
-5. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
+**Order is "3 then 2" (human-decided 2026-11-28): fix the schema first, then re-panel.**
+Gating v0.3.0 is wasted work when the evidence already says it must change.
+
+### Step 3 — write schema v0.4.0 (do this first)
+1. **v0.4.0 from the 8 gaps** in `docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §3. Only two are verified verbatim so far; verify the rest before encoding them:
+   * `RiskFactor.group_heading` is one string but DRHPs print **two nested levels** (verified: HDFC Life p25–68, `INTERNAL RISKS` → `Risks Related to Our Business`). 4/4 model families agreed.
+   * `SourceUnit` is INR-only but litigation is disclosed in **AED / MUR** (verified: Metropolis p20–49). Also violates the "preserve `source_unit` verbatim" rule.
+   * `FinancialYear` holds one `revenue_crore`/`pat_crore`, but insurers file **two primary statements** (Policyholders' Revenue Account + Shareholders' P&L).
+   * no consolidated/standalone dimension; missing capital commitments; secured/unsecured borrowings conflated; `LitigationCase.affects` has no `subsidiary`; `is_quantified` boolean drops the data; `RiskFactor.heading` `maxLength=400` too short.
+2. **Bump to v0.4.0 with contract tests per change.** Never mutate v0.3.0 in place (AGENTS.md rule 4).
+3. **Keep provenance tags** — most of these are model *candidates*, not verified facts. Label each OBSERVED / DERIVED / JUDGEMENT.
+
+### Step 2 — re-panel on HF Inference Providers
+4. **Blocked right now: `ARTIFICIAL_ANALYSIS_API_KEY` is not set.** The V2 API and the MCP both return 401; the legacy `/api/v2/data/*` endpoint was retired 2026-11-04 (410). Needed to select the panel per **D32**.
+5. Once the key exists: snapshot AA benchmark scores + prices into a new pre-registration (**D32 binds the snapshot before any verdict**), then build the open-weight panel on HF Inference Providers (`HF_TOKEN` is set) — Qwen / Kimi / GLM / Llama. **DeepSeek stays excluded** (D31 binding 1: the draftsman is a DeepSeek model).
+6. **Re-run calibration against v0.4.0 paired with v0.3.0**, and fix the **C3 marker vocabulary before the run** (pre-registration A1.4) — do not tune it to run 1's outputs.
+
+### Standing rules, unchanged
+7. **Do not gate v0.4.0 until the panel is calibrated.** D31 binding 2: an uncalibrated panel has no authority. Run 1 is void; the 20-document gate has not been reached.
+
+8. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`pair list: runs/2026-11-28-reuse/neardup.txt`).
+9. **A/B the R6 weighting policy at P4** — flat floor (alpha=0.3) is a mild correction (mean doc weight 0.9135); the largest template is still fed 902×. Compare against sublinear `1/(1+log n)` or a per-template exposure cap (`FINDINGS-reuse-2026-11-28.md` §5).
+10. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
+11. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
 
 ## Needs the human
 
-**Nothing right now.** All three open calls are closed (D28/D29/D30), and the full crawl
+**One thing, for the next session.** Add `ARTIFICIAL_ANALYSIS_API_KEY` to `.env` if the
+panel is to be selected per **D32** (data-driven, snapshotted). Both the AA V2 API and the
+MCP return 401 without it, and the legacy `/api/v2/data/*` endpoint was retired 2026-11-04
+(410), so there is no unauthenticated route. Without the key, step 2 falls back to a
+hand-picked panel — which D32 exists to avoid — so it should be an explicit choice, not a
+default.
+
+**Nothing else is open.** All three open calls are closed (D28/D29/D30), and the full crawl
 found **no scanned DRHP** — 20 image-only 1-page scans in total, all ancillary filings
 (15 `no_text_layer` real doc-types lost to a scan + 5 `not_an_offer_document` that are also
 scans, reclassified 2026-11-26).
