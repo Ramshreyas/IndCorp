@@ -115,6 +115,32 @@ def paragraph_hashes(markdown: str, min_chars: int = 100) -> set[int]:
     return {h64(normalize(p)) for p in split_paragraphs(markdown, min_chars)}
 
 
+def paragraph_shingles(
+    markdown: str, min_chars: int = 100, k: int = 10
+) -> Iterator[tuple[int, int, tuple[int, ...]]]:
+    """Yield ``(hash, n_words, sorted_shingle_hashes)`` per *distinct* paragraph.
+
+    A paragraph's shingle set is its word-``k``-shingle hashes (small — a paragraph is
+    tens of words, so the set is exact, not sketched). Distinctness is by the
+    normalised-text hash (repeats within one document count once). Paragraphs with
+    fewer than ``k`` words have no shingles and are skipped.
+    """
+    seen: set[int] = set()
+    for block in split_paragraphs(markdown, min_chars):
+        norm = normalize(block)
+        h = h64(norm)
+        if h in seen:
+            continue
+        seen.add(h)
+        ws = norm.split()
+        if len(ws) < k:
+            continue
+        shingles = {h64(" ".join(ws[i : i + k])) for i in range(len(ws) - k + 1)}
+        if not shingles:
+            continue
+        yield h, len(ws), tuple(sorted(shingles))
+
+
 def hash_freq(doc_hashes: dict[str, set[int]]) -> Counter[int]:
     """paragraph hash -> number of distinct documents that contain it."""
     freq: Counter[int] = Counter()

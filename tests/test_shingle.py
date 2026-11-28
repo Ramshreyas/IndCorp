@@ -30,6 +30,7 @@ from indcorp.ingest.shingle import (  # noqa: E402
     kmv_sketch,
     normalize,
     paragraph_hashes,
+    paragraph_shingles,
     split_paragraphs,
     word_shingles,
     words,
@@ -154,6 +155,32 @@ def test_paragraph_hashes_deduplicate_within_doc():
     md = f"{para}\n\n{para}\n\nanother distinct paragraph " * 8
     hs = paragraph_hashes(md, min_chars=100)
     assert len(hs) == 2  # repeated paragraph counted once
+
+
+def test_paragraph_shingles_are_sorted_distinct_and_deduped():
+    para = "one two three four five six seven eight nine ten eleven " * 3
+    md = f"{para}\n\n{para}\n\nanother separate paragraph with enough words " * 8
+    rows = list(paragraph_shingles(md, min_chars=100))
+    assert len(rows) == 2  # the repeated paragraph counts once
+    for _h, _nwords, sh in rows:
+        assert sh == tuple(sorted(sh))
+        assert len(sh) == len(set(sh))  # distinct
+
+
+def test_paragraph_shingles_near_identical_share_more_than_unrelated():
+    # same template with one word substituted -> high Jaccard; unrelated -> ~0.
+    # (A single substitution in a *long* paragraph disturbs few 10-word windows.)
+    tmpl = "the company has not filed any application for any approval from the {} "
+    a = tmpl.format("reserve bank") * 6
+    b = tmpl.format("government") * 6
+    c = "totally different subject about unrelated matters with other vocabulary " * 6
+    sa = next(paragraph_shingles(f"{a}\n\n", min_chars=0, k=10))[2]
+    sb = next(paragraph_shingles(f"{b}\n\n", min_chars=0, k=10))[2]
+    sc = next(paragraph_shingles(f"{c}\n\n", min_chars=0, k=10))[2]
+    j_ab = len(set(sa) & set(sb)) / len(set(sa) | set(sb))
+    j_ac = len(set(sa) & set(sc)) / len(set(sa) | set(sc))
+    assert 0 < j_ab < 1  # near-identical, not identical
+    assert j_ab > j_ac  # clearly more similar than unrelated
 
 
 # -- boilerplate counts ------------------------------------------------------
