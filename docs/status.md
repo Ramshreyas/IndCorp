@@ -20,7 +20,12 @@ redoing finished work.
 
 # Where we are
 
-**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 mostly done — the re-parse finished 2026-11-28 (1,947 ok, 0 errors, 19.1 h) with the header fix verified end-to-end; chapter segmentation is run over the fresh parse (1,947 docs, 28% fallback, 58,222 sections); and the text-reuse pass is in (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 (all same-issuer, 1 cross-split); boilerplate **exact 28.8% / near-identical 32.0% at J≥0.7** of paragraphs/doc (52.2% at a loose J≥0.3); **R6 down-weighting artifact shipped** (`scripts/14_boilerplate_minhash.py weights` → `data/reuse/doc_weight.json` + per-paragraph weights, alpha=0.3 at spread≥10). P3 schema still v0.3.0, not v1 (gate: D28).**
+**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, all 21 years 2005–2025). P2 engineering complete and the exit gate is now SELECTED AND FROZEN: 20 stratified docs pinned in `scripts/15_select_gate.py` + `docs/p2/GATE-selection-2026-11-28.md`, all 12 D28 constraints verified (`verify`). Remaining P2 work is the hand-check itself (16 read + 4 unseen). Round 2 of this session: text reuse measured (32 near-dup pairs, 1 cross-split; boilerplate exact 28.8% / near-identical 32.0%), R6 down-weighting artifact shipped (mean doc weight 0.9135), table fidelity verified at corpus scale (61,723 tables). P3 schema still v0.3.0, not v1 (gate: D28).**
+
+**Correction (2026-11-28):** the P0 note in the Session 1 log says Studds Accessories was a
+"100% OFS" filing. It is not — its own cover page has a ₹980.00 million fresh issue plus an
+OFS of 3,939,000 shares. Do not use it as the OFS exemplar; the gate's 4 OFS documents are
+detected, not recalled. See `docs/p2/GATE-selection-2026-11-28.md` §3.
 
 No open human decision as of 2026-11-28 — D28/D29/D30 are locked and the full crawl
 closed D29's coverage question. The one new judgement (which side of the kronox
@@ -32,7 +37,7 @@ The corpus snapshot is real; no model training has started and nothing is publis
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **in progress.** Re-parse done (1,947 ok, 0 errors, 19.1 h); header fix verified end-to-end; stale fallback deleted. **Chapter segmentation run over fresh data** (1,947 docs, 28% fallback, 58,222 sections). **Text reuse (R5/R6) done** (`docs/p2/FINDINGS-reuse-2026-11-28.md`): 32 near-dup doc pairs ≥ 0.7 (1 cross-split); boilerplate exact 28.8% / near-identical 32.0% (J≥0.7) / 52.2% (J≥0.3); **R6 weights shipped** (mean doc weight 0.9135; largest template still 1.0M tokens). Next: manifest dedup audit, then P3 |
+| P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). Next: the hand-check (16 read + 4 unseen) |
 | P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0** written, 26 tests passing. Not v1 — the gate is now **20 hand-checked documents + zero forced schema changes** (D28) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
@@ -57,6 +62,7 @@ docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fall
 docs/p2/FINDINGS-table-audit-2026-11-26.md  table header-drop bug (fixed), V1 beats V2
 docs/p2/FINDINGS-sections-2026-11-27.md  chapter segmentation: method + 98.1% title-match
 docs/p2/FINDINGS-reuse-2026-11-28.md   text reuse: 32 near-dup pairs, boilerplate 28.8%
+docs/p2/GATE-selection-2026-11-28.md   the 20 D28 gate docs, OFS detector, disclosures
 docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
 docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
                                         pre-2016 detail-page bug; D29 still open
@@ -81,7 +87,7 @@ tests/test_sections.py                  17 chapter-segmentation tests
 tests/test_shingle.py                   22 text-reuse tests (shingles, KMV, boilerplate, weights)
 tests/test_boilerplate_weights.py        3 tests pinning scalar vs vectorised weight policy
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse,14_boilerplate_minhash}.py
+scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse,14_boilerplate_minhash,15_select_gate}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
 tests/                                  123 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
@@ -89,9 +95,9 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 
 ## Next actions, in order
 
-1. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`docs/p2/FINDINGS-reuse-2026-11-28.md`; pair list in `runs/2026-11-28-reuse/neardup.txt`).
-2. **A/B the R6 weighting policy at P4** — the shipped flat floor (alpha=0.3, spread≥10, J≥0.7) is a *mild* correction: mean doc weight 0.9135, 360.1M → 329.0M tokens. It does **not** cap exposure — the largest template is still fed to the model 902 times. Compare against sublinear `1/(1+log n)` weighting or a per-template exposure cap. Baseline table is in the findings §5.
-3. **Manifest duplicate audit** — 3 of the 4 Jaccard-1.000 pairs look like duplicate listings (`india`/`indian`-renewable same date, `narmada-bio-chem`/`narmada-biochem` spelling variants); confirm the gallantt/genus re-filings too. Dedupe if they are the same filing.
+1. **Hand-check the 20 pinned gate documents** (`docs/p2/GATE-selection-2026-11-28.md`). For each of the 16: does it parse cleanly, and does it force a schema change against v0.3.0? Then the 4 unseen, with the schema frozen, counting how many force a change. **D28 is met only when that count is 0.** This is the last P2 exit criterion and the gate on P3.
+2. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`pair list: runs/2026-11-28-reuse/neardup.txt`).
+3. **A/B the R6 weighting policy at P4** — flat floor (alpha=0.3) is a mild correction (mean doc weight 0.9135); the largest template is still fed 902×. Compare against sublinear `1/(1+log n)` or a per-template exposure cap (`FINDINGS-reuse-2026-11-28.md` §5).
 4. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
 5. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
 
@@ -230,7 +236,62 @@ parse, and start boilerplate / near-dup detection (the last outstanding P2 step)
 **Open / next**
 - Resolve the kronox cross-split pair (D15) and set a policy for the 0.699 stallion pair.
 - A/B the R6 weighting policy at P4 (flat floor vs sublinear vs exposure cap).
-- Manifest duplicate audit of the 3 Jaccard-1.000 spelling-variant pairs.
+- Hand-check the 20 pinned gate docs (see below).
+
+## Session 8 (cont.) — gate selection + corrections
+
+**Goal:** select the 20 stratified documents for the D28 gate.
+
+**Done**
+- Wrote `scripts/15_select_gate.py` — deterministic selection (no LLM in the loop) with a
+  `verify` command that checks the pinned list against all 12 D28 constraints. Every pick
+  carries the evidence that put it in its stratum.
+- **Pinned the 20** (`docs/p2/GATE-selection-2026-11-28.md`): 4 unseen (one per sector) +
+  16 hand-checked. Verified: 4 financial, 4 OFS, 12 pre-2019, 5 pre-2013, 5 sectors,
+  train/dev/test = 13/2/5, 20 unique issuers, 519–934 pp, 2006 → 2025.
+- **Built an OFS detector** (3 signals on the first 400 KB): a `(the "Fresh Issue")`
+  defined-term veto, explicit statements, and a cover sentence pairing
+  `comprises|consisting of` with `offer for sale` and no `fresh issue` in the window.
+  Validated on 9 hand-checked documents.
+- **Corrected a standing claim:** `docs/status.md` and D28's rationale describe **Studds
+  Accessories as "100% OFS"**. Its cover page has a ₹980.00 million fresh issue plus a
+  3,939,000-share OFS. It is a mixed offer. The gate's OFS documents are now *detected*,
+  not recalled. Correction recorded rather than back-edited (append-only log).
+- 123 tests still pass; no test changes needed (selection is a script, not a contract).
+
+**Got wrong / flagged**
+1. **Two successive OFS detectors were wrong, each in a different way.** v1 matched
+   `consisting of an offer for sale` as a substring and so flagged Crystal Crop and Flair
+   Writing — both of which say `CONSISTING OF A FRESH ISSUE OF … AND AN OFFER FOR SALE`.
+   v2 checked only the *first* cover-sentence match and still flagged CMR Green, whose
+   document has a table row mentioning "offer for sale" *before* the real cover sentence;
+   CMR Green has a ₹3,000.00 million fresh issue. The fix was a defined-term veto immune to
+   ordering. *Lesson: a substring match on legal prose must be validated against documents
+   that should be NEGATIVE, not only ones that should be positive.*
+2. **The selection was unstable and I chased it for four iterations.** Each sector-rule fix
+   shifted the greedy pick and produced new `unknown` labels, so I kept adding overrides.
+   The underlying problem was design, not labels: largest-first picking systematically
+   chose real-estate/infra DRHPs (they are the longest — one run gave 8/20 infra). Fixing
+   the picker (diversify by least-represented sector) and then **pinning** the result was
+   the answer. *Lesson: if a procedure keeps needing patches to converge, stop patching the
+   output and fix the procedure — then freeze it.*
+3. **Dedupe by `issuer_slug` silently failed** for `emaar-mgf-land-limited` vs
+   `draft-prospectus-emaar-mgf-land-limited`, which put the same issuer in the gate three
+   times. Only the `one_doc_per_issuer` constraint caught it. *Lesson: a constraint check
+   that can fail is worth more than a clean-looking list.*
+4. **The unseen clause was machine-touched and I nearly overlooked it.** The OFS detector
+   reads 400 KB of every candidate's front matter, including the 4 unseen ones. It reduces
+   each to one boolean and surfaces no quote (all 4 are `ofs_only = false`), and no human or
+   model has read the content — but the exposure is disclosed in the findings rather than
+   left implicit. *Lesson: "never read" needs a precise definition and an audit of every
+   automated pass that touches the hidden set.*
+5. **`is_roman`-style regex over-reach again:** the services rule matched `edu` inside
+   `nuziveedu`, and the infra rule matched `steel|cement`, which belong to manufacturing.
+   Fixed with `\bedu\b` and by moving those two terms. Keyword classification will always
+   need a curated override table; it now has one, labelled as JUDGEMENT.
+
+**Open / next**
+- Run the hand-check on the 16, then the 4 unseen with the schema frozen.
 
 ## Session 7 — 2026-11-27 (re-parse launch + chapter segmentation scoping)
 
