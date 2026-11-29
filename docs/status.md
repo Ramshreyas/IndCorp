@@ -26,16 +26,23 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**Calibration run 2c RAN and FAILED — 90/90, 0 errors, $7.68.** C1 passed **15/15**; C2 (0/15)
-and C3 (1/15) failed. I first reported this as "the control arm is densely wrong ⇒ v0.4.0 is not
-converged". **That conclusion is WITHDRAWN (2026-11-29).** Verifying the findings by reading
-exposed a **probe defect**: `scope_schema()` reduced the audited schema to one root key's `$ref`
-closure, which **excludes the four parallel channels** (`evidence`, `disclosure_gaps`,
-`placeholders`, `caveats`) because they are root-level siblings. The panel has been auditing a
-schema **with its answer key removed** in every run — and `caveats`/`disclosure_gaps` are exactly
-where the panel's "there is no field for X" complaints belong. A/B on one section: full schema
-cuts findings **~40%** (15→9, 5→3). **Amendment 5 fixes the probe: audit the full 33.6k-char
-schema.** See `docs/p3/FINDINGS-probe-scope-2026-11-29.md`.
+**Calibration run 3 RAN on the full schema: C1 ✅ 15/15, C2 ✅ 12/15, C3 ❌ 1/15 ⇒ PANEL FAILED.**
+90/90 verdicts, 0 errors, **$13.18, 9.1 min** (`docs/p3/FINDINGS-gate-calibration-3-2026-11-29.md`).
+
+**Amendment 5's probe fix worked: C2 went 0/15 → 12/15** — run 2c's C2 failure was entirely a
+probe artefact, and the panel now demonstrably detects *both* an invented field (C1, 15/15, 0
+control leaks) and a removed field (C2, 12/15) against paired controls.
+
+**C3's failure is a defect-design flaw, not a panel limit.** Measured: the generic marker
+matches 15/15 seeded *and* 11/15 controls; the field name alone matches 2/15 seeded but 6/15
+controls. **A removed field cannot be detected by name because the model never sees the name.**
+C1 works because an *addition* is nameable. Fix: re-seed C3 as a **conflation** (single
+`amount_crore` replacing `total_project_cost` + `amount_from_proceeds`) so the marker names a
+field that exists. That is also closer to the defect the pre-registration originally named.
+
+**The withdrawn claim stays withdrawn.** Control findings fell only 197 → 172 (−13%); my
+single-section A/B (−40%) overstated the aggregate. The schema still draws ~4.8–5.7 findings
+per control verdict and **none of them is verified.**
 
 **Provider blocker DISSOLVED (2026-11-29).** The in-flight budget was **account-specific, not
 platform-wide**: the run-1 key (new account, ~$10 lifetime spend, one day of history) hit a
@@ -80,7 +87,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → v0.3.0 → **v0.4.0**, 31 schema tests. v0.4.0 encoded all ten calibration gaps (`docs/schema/v0.4/FINDINGS-v04.md`). **Run 2c: 90/90, $7.68 — C1 15/15, C2/C3 failed.** The run-2c "not converged" claim is **withdrawn**: the probe hid the four parallel channels. **Amendment 5 → audit the full schema; run 3 is the first real control** (`docs/p3/FINDINGS-probe-scope-2026-11-29.md`) |
+| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → v0.3.0 → **v0.4.0**, 31 schema tests. **Run 3 (full schema, Amendments 2–5): C1 15/15 ✅, C2 12/15 ✅, C3 1/15 ❌ ⇒ panel failed.** C3 is a defect-design flaw (removals are unnameable), not a panel limit — re-seed as a conflation. 172 unverified control findings remain. Next: Amendment 6 (C3 conflation) + run 4 (`docs/p3/FINDINGS-gate-calibration-3-2026-11-29.md`) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
@@ -146,16 +153,14 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 **Step 3 DONE (v0.4.0). Step 2 DONE (panel re-selected, provider unblocked, run 2c executed).**
 **Step 2a is now the blocker — and it needs a human decision.**
 
-### Step 2a — fix the probe, then re-verify (REVISED 2026-11-29)
-0. **DONE — the agreed plan's premise was wrong.** Verifying by reading exposed a probe defect,
-   not a schema defect. The 197 control findings came from a schema fragment missing
-   `evidence` / `disclosure_gaps` / `placeholders` / `caveats`. They must **not** drive v0.5.0.
-1. **Amendment 5: audit the full schema** — done, `scope_schema()` deprecated and unused on the
-   calibration path. Pre-flight: all 5 members, full schema, valid JSON, ~$0.87/probe-set.
-2. **Run 3** (~$16) — the first arm whose control means what §2 assumed. Then verify *what it
-   actually reports* by reading.
-3. **Only then** decide v0.5.0, and **re-seed defects as additions of a named wrong field**
-   (C1's shape) rather than removals, so detection scores on structured signals.
+### Step 2a — C3 redesign, then run 4 (NEXT)
+1. **Amendment 6: re-seed C3 as a conflation.** Replace `total_project_cost` + `amount_from_proceeds`
+   with a single `amount_crore` (v0.0.0's real field). Marker names a field that exists, so it is
+   detectable; a bare removal is not (measured: field-name marker 2/15 seeded vs 6/15 control).
+2. **Run 4: C3 only** (~\) — C1/C2 are already measured under the final protocol; do not re-run
+   them. Requires only that C3 reaches ≥12/15 with its paired control clean.
+3. **Then** verify what the control still reports (172 findings) **by reading**, and only then
+   decide v0.5.0. Never let a model-produced finding enter the schema unverified.
 4. **Do not widen a marker after seeing results.** Done once (A2.0, disclosed); not again.
 
 ### Step 2 — re-panel ✅ DONE
