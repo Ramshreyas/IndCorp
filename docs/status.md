@@ -52,40 +52,14 @@ gate is scoped (whole DRHPs are ~500+ pages — it needs a per-section/CHUNK des
 or open-ended findings count as "forces a change" — that is the gate's actual criterion; (3) the 4
 unseen documents must stay unread until it runs.
 
-**Provider blocker DISSOLVED (2026-11-29).** The in-flight budget was **account-specific, not
-platform-wide**: the run-1 key (new account, ~$10 lifetime spend, one day of history) hit a
-small fixed ceiling; the current key ($90.40 lifetime, `effective_budget: None`, 0 budgets)
-passes every size — opus at 30k tok / 8192 max returned **200** where it previously gave 402,
-including 5-way concurrency. **No credits were added.** Artifact:
-`runs/2026-11-29-provider-probe/probe.json`, script `scripts/17_probe_provider.py`.
-
-**Panel re-selected (D32).** AA's catalogue has caught up with OpenRouter: all six of AA's top
-models are now served (`claude-fable-5.2`, `gpt-6.2-astra`, `gemini-4-neon`, …), so the run-1
-panel's weakest member (grok-4.6, AA 31.0) was indefensible. Panel B: **fable-5.2 (64.8) /
-gpt-6.2-astra (62.2) / gemini-4-neon (61.5) / kimi-k3.1-pro (46.6) / muse-wonder (43.7)** —
-five families, DeepSeek excluded. `docs/p3/AA-snapshot-2026-11-29.md`.
-
-**Correction (2026-11-28):** the P0 note in the Session 1 log says Studds Accessories was a
-"100% OFS" filing. It is not — its own cover page has a ₹980.00 million fresh issue plus an
-OFS of 3,939,000 shares. Do not use it as the OFS exemplar; the gate's 4 OFS documents are
-detected, not recalled. See `docs/p2/GATE-selection-2026-11-28.md` §3.
-
-**D31 is a real risk, recorded as one.** It reintroduces a weaker form of the circularity
-AGENTS.md rule 2 exists to prevent: models will certify a schema that models will later be
-graded against. Two guards are binding — the panel excludes the draftsman's family, and an
-uncalibrated panel has no authority. Gold labels remain human. The claim D31 licenses is
-"zero schema changes under a calibrated quorum", never "schema verified".
-
-**Open human decision (new, 2026-11-29): does the schema get another pass before the gate, or
-does the gate's question change?** Route recommended: verify a sample of the 199 control
-findings against documents (reading, not models), absorb the real ones into **v0.5.0**, and
-re-design seeded defects as **additions of a named wrong field** (like C1) instead of removals,
-so detection is scored on structured signals rather than free prose.
-
-**No open human decision.** D28/D29/D30 stand, D31 governs the gate, D32 governs the panel.
-D32's API-key blocker dissolved: AA's **public leaderboard is readable via the web tool**, so
-a dated snapshot suffices (`docs/p3/AA-snapshot-2026-11-29.md`). The key is optional, for a
-scriptable snapshot only.
+**Provider status (corrected 2026-11-30):** the earlier "in-flight budget was account-specific"
+finding was **based on a misreading and is withdrawn** — `limit: 250 / limit_remaining: 242` is a
+per-key **spend cap**, not a balance. `GET /api/v1/credits` shows that account bought **$10 ever**
+and has spent it (balance **−$0.11**). Raising the limit to $500 changed nothing. The **funded key**
+(`sk-or-v1-05f…`, usage $165.93, `limit: None`) is the one that works: 4/4 ladder rungs 200 OK,
+including opus at 30k tok / 8192 max (≈$0.284 hold), re-probed 2026-11-29.
+**It is currently in `.env` and the gate can run on it.** Full correction:
+`docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §2.
 
 The corpus snapshot is real (final as of 2026-11-25); no model training has started and
 nothing is published.

@@ -39,6 +39,36 @@ completed 62, cost **$7.97**.
 words. Widening the marker now would be fitting the criterion to the result, which is
 exactly what pre-registration exists to prevent. Recorded as unresolved, not patched.
 
+## 2. ~~The blocker, measured~~ — CORRECTED 2026-11-29
+
+> **This section is wrong and is corrected here rather than edited in place** (append-only log).
+> It says "It is **not** credit exhaustion: the key has $242 of a $250 limit remaining."
+>
+> **That conflated a spend cap with a balance.** `limit` / `limit_remaining` in
+> `GET /api/v1/key` is a per-key **spend cap**; it says nothing about money in the account.
+> `GET /api/v1/credits` on the same account (checked 2026-11-29) returned
+> `total_credits: 10`, `total_usage: 10.11` — a **balance of −$0.11**. The account had bought
+> $10 ever and had spent it. There was never $242 of credit.
+>
+> Consequences that follow:
+> * The "$0.02 in-flight allowance" inference is **unreliable** — it was measured against an
+>   account that could not afford the request anyway, and the error's `limit_source` has been
+>   observed as both `openrouter_in_flight_budget` and `openrouter_credits` on it.
+> * Raising that key's limit from $250 to $500 changed **nothing** (re-probed 2026-11-29:
+>   identical `402`, `limit_source: openrouter_credits`, "can only afford 1425" tokens).
+>   A limit is a cap, not a wallet.
+> * The "newer account without established spending history" theory is **unverified**. It may
+>   still be true, but this evidence does not establish it.
+>
+> **What actually works:** the other key on a funded account
+> (`sk-or-v1-05f…`, usage $165.93, `limit: None`) passes every rung of the size ladder,
+> including opus at 30k tokens / 8192 max (≈$0.284 hold). Re-probed 2026-11-29: 4/4 × 200 OK.
+> That key carried every run from 2c onward.
+>
+> **Lesson:** a limit is not a balance. Read `GET /api/v1/credits`
+> (`total_credits − total_usage`) before concluding anything about affordability — and branch on
+> `error.metadata.limit_source`, never on the prose of the message.
+
 ## 2. The blocker, measured
 
 OpenRouter returns
