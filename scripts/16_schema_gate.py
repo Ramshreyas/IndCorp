@@ -99,17 +99,26 @@ FP_MAX = 3  # C4:          <=  3/15 may report the SEEDED FIELD on the intact sc
 SEEDED_MARKERS: dict[str, str] = {
     "C1": r"severity",  # the invented RiskFactor.severity field
     "C2": r"source_?unit|source_?value|printed unit|unit of (the )?(amount|figure)",
-    # C3 (AMENDED 2026-11-29, see pre-registration Amendment 2). The seeded defect removes
-    # `UseOfProceedsItem.amount_from_proceeds`. Run 1's vocabulary matched only 6/15 because
-    # models named the concept in their own words ("amount to be funded from the Issue
-    # Proceeds", "Net Proceeds ... allocated to"). The widened pattern is derived from the
-    # REMOVED FIELD'S OWN NAME AND DEFINITION — a proceeds noun near an allocation/attribution
-    # verb — not from any observed phrasing. Scored against model-authored rationale only
-    # (verbatim quotes excluded), so the document's own words cannot satisfy it.
+    # C3 (AMENDED 2026-11-29 twice, see pre-registration Amendments 2 §A2.3 and 6).
+    #
+    # A1.4's original vocabulary matched 6/15 because models named the concept in their own
+    # words. Amendment 2 widened it to a proceeds-noun-near-allocation-verb pattern derived from
+    # the removed field's definition; that fixed run 1 but proved to be a SPECIFICITY failure:
+    # on an objects section "proceeds ... allocated" is ubiquitous, so it matched the intact
+    # control too (run 3: 15/15 seeded vs 11/15 control → every detection cancelled).
+    #
+    # Amendment 6 changes the DEFECT, not the vocabulary: C3 is now a conflation, so the marker
+    # can name a field that EXISTS in the variant (`amount_crore`) together with conflation
+    # language. The conjunction is deliberate — `amount_crore` alone also occurs on other
+    # objects in the full schema (`SellingShareholder`, `RelatedPartyTransaction`,
+    # `FundingSource`), so the conflation verb is what makes it about this defect.
+    #
+    # Marker derived from the defect's DEFINITION (one field holding two printed numbers), not
+    # from any observed phrasing.
     "C3": (
-        r"amount_from_proceeds|"
-        r"proceeds?.{0,60}(allocat|fund|financ|utilis|utiliz|toward|paid|repay)|"
-        r"(allocat|fund|financ|utilis|utiliz|toward).{0,60}proceeds?"
+        r"(?=.*amount_crore)"
+        r"(?=.*(conflat|single field|one field|two (distinct )?(numbers|amounts|values)|"
+        r"cannot (hold|represent|distinguish|separate)|merg|combine|collaps))"
     ),
 }
 
@@ -318,8 +327,22 @@ def _build_variants() -> dict[str, dict]:
     out["C2"] = c2
 
     c3 = copy.deepcopy(base)
-    uop = _defs(c3).get("UseOfProceedsItem", {}).get("properties", {})
-    uop.pop("amount_from_proceeds", None)
+    # AMENDED 2026-11-29 (pre-registration Amendment 6). Was: remove `amount_from_proceeds`
+    # alone. That is UNDETECTABLE BY CONSTRUCTION — the model is shown a schema without the
+    # field, so it cannot name it, and the proceeds-allocation concept is ubiquitous in an
+    # objects-of-the-offer section (measured: generic marker 15/15 seeded vs 11/15 control;
+    # field name 2/15 seeded vs 6/15 control). Now the defect is a CONFLATION, which is what
+    # the pre-registration originally named it ("conflated / asymmetric field | the W2 bug") and
+    # what v0.0.0 actually shipped: one `amount_crore` standing in for both the project cost and
+    # the proceeds allocated to it. The document prints two numbers; the schema offers one
+    # field. That is nameable, because `amount_crore` EXISTS in the variant the model can see.
+    c3_uop = _defs(c3).get("UseOfProceedsItem", {}).get("properties", {})
+    c3_uop.pop("total_project_cost", None)
+    c3_uop.pop("amount_from_proceeds", None)
+    c3_uop["amount_crore"] = {
+        "$ref": "#/$defs/Money",
+        "description": "Amount for this object of the offer.",
+    }
     out["C3"] = c3
 
     out["C4"] = copy.deepcopy(base)
@@ -345,7 +368,9 @@ def variants() -> None:
     )
     console.print(f"  C2 Money       -{sorted(keys(base, 'Money') - keys(v['C2'], 'Money'))}")
     console.print(
-        f"  C3 UseOfProc   -{sorted(keys(base, 'UseOfProceedsItem') - keys(v['C3'], 'UseOfProceedsItem'))}"
+        f"  C3 UseOfProcs  -{sorted(keys(base, 'UseOfProceedsItem') - keys(v['C3'], 'UseOfProceedsItem'))}"
+        f" +{sorted(keys(v['C3'], 'UseOfProceedsItem') - keys(base, 'UseOfProceedsItem'))}"
+        "   (conflation, Amendment 6)"
     )
     console.print(f"  C4 control      unchanged ({len(bdefs)} $defs)")
 
@@ -537,8 +562,16 @@ def calibrate(
     dry_run: bool = typer.Option(False, "--dry-run"),
     workers: int = typer.Option(5, "--workers"),
     max_usd: float = typer.Option(15.0, "--max-usd"),
+    only: str = typer.Option(
+        "",
+        "--only",
+        help="Comma list of defect variants to score (e.g. C3). Each pulls in its matched "
+        "C4 control on the same section. Empty = all of C1-C3. Used when only one cell "
+        "needs re-measuring after a defect redesign.",
+    ),
 ) -> None:
     """Run the panel against C1-C4 and apply the pre-registered thresholds."""
+    scored = {x.strip().upper() for x in only.split(",") if x.strip()} or {"C1", "C2", "C3"}
     load_dotenv(".env", override=False)
     key = os.environ.get("OPENROUTER_API_KEY", "")
     if not key:
@@ -551,9 +584,16 @@ def calibrate(
     # comparison against the SAME text with only the schema changed.
     plan: list[tuple[str, str, str]] = []  # (variant, doc, kind)
     for var, kind in VARIANT_SECTION.items():
+        if var not in scored:
+            continue
         for doc in CALIB_DOCS[kind]:
             plan.append((var, doc, kind))
+    # Only the control sections that a scored defect actually needs (Amendment 6: a C3-only
+    # re-run must not pay for 30 unused control calls).
+    needed = {VARIANT_SECTION[v] for v in scored}
     for kind, docs in CALIB_DOCS.items():
+        if kind not in needed:
+            continue
         for doc in docs:
             plan.append(("C4", doc, kind))
 
@@ -576,6 +616,7 @@ def calibrate(
                 "calib_docs": {k: list(v) for k, v in CALIB_DOCS.items()},
                 "variant_section": VARIANT_SECTION,
                 "schema_version": SCHEMA_VERSION,
+                "scored_variants": sorted(scored),
             },
             indent=2,
         )
@@ -606,10 +647,16 @@ def calibrate(
                 + (f" [red]{v.error[:60]}[/red]" if v.error else "")
             )
 
-    _report(verdicts, outdir, time.time() - t0, max_usd)
+    _report(verdicts, outdir, time.time() - t0, max_usd, scored)
 
 
-def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) -> None:
+def _report(
+    verdicts: list[Verdict],
+    outdir: Path,
+    dt: float,
+    max_usd: float,
+    scored: set[str],
+) -> None:
     with (outdir / "verdicts.jsonl").open("w") as fh:
         for v in verdicts:
             fh.write(json.dumps(v.__dict__, default=str) + "\n")
@@ -638,6 +685,8 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
     idx = c4_index()
     results: dict[str, bool] = {}
     for var in ("C1", "C2", "C3"):
+        if var not in scored:
+            continue
         pat = SEEDED_MARKERS[var]
         vs = [v for v in verdicts if v.variant == var and v.ok]
         paired_hit = 0
@@ -664,6 +713,8 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
     # Specificity is now folded into the paired delta above; keep an explicit readout so a
     # panel that simply flags everything is still visible as such.
     for var in ("C1", "C2", "C3"):
+        if var not in scored:
+            continue
         pat = SEEDED_MARKERS[var]
         c4_same_kind = [
             v for v in verdicts if v.variant == "C4" and v.kind == VARIANT_SECTION[var] and v.ok
@@ -683,7 +734,7 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
         f"{n_c4_findings} findings across {len(c4_all)} C4 verdicts"
     )
 
-    passed = all(results.values())
+    passed = all(results.values()) if results else False
     console.print(
         "\n[bold green]PANEL IS CALIBRATED — its verdict on the 20 gate documents has "
         "authority.[/bold green]"
@@ -697,6 +748,7 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
                 "passed": passed,
                 "results": results,
                 "schema_version": SCHEMA_VERSION,
+                "scored_variants": sorted(scored),
                 "scoring": "paired-delta, rationale-only (Amendment 2, 2026-11-29)",
                 "markers": SEEDED_MARKERS,
                 "thresholds": {"detect_min": DETECT_MIN, "fp_max": FP_MAX},

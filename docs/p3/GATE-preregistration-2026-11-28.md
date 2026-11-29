@@ -521,3 +521,89 @@ means what §2 of this document always assumed it meant.
 
 Runs 1, 2a, 2b and 2c remain **unscorable** and are not revised. Their token-level observations
 (truncation thresholds, effort defaults, provider ceilings) stand as mechanics.
+
+---
+
+# Amendment 6 (2026-11-29, before any C3-conflation verdict) — re-seed C3 as a conflation
+
+## A6.1 Why the seed, not the vocabulary
+
+Run 3 (full schema) measured three candidate C3 markers on the same verdicts:
+
+| marker | seeded arm | control arm | discriminates? |
+|---|---|---|---|
+| generic concept (A2.3) | 15/15 | 11/15 | no |
+| field name only (`amount_from_proceeds`) | **2/15** | **6/15** | no — control higher |
+| field name ∪ `amount_from_other_sources` | 9/15 | 8/15 | no |
+
+**A removal cannot be detected by name because the model never sees the name.** Handed a schema
+without `amount_from_proceeds`, a model cannot report that it was removed; it can only describe
+the gap in its own vocabulary. All 15 seeded verdicts did name the proceeds-allocation concept —
+and so did 11 of 15 controls, because an objects-of-the-offer section is *inherently* about
+allocating proceeds.
+
+C1 is the proof of the asymmetry: its defect is an **addition** of a field named `severity`,
+which the model can see and name — 15/15 detection, **0** control leaks.
+
+No marker vocabulary fixes a removal defect. **The defect has to change shape.**
+
+## A6.2 The change
+
+`C3` no longer removes one field. It **conflates two**, exactly as the pre-registration §3
+originally named it ("**conflated / asymmetric field** | the W2 bug") and exactly as v0.0.0
+shipped:
+
+> In `UseOfProceedsItem`, remove **both** `total_project_cost` and `amount_from_proceeds`, and
+> add a single `amount_crore: Money` ("Amount for this object of the offer").
+
+The document prints a project cost *and* the amount funded from proceeds; the variant offers one
+field. Measured on the real variant: `-['amount_from_proceeds', 'total_project_cost'] +['amount_crore']`.
+
+This is detectable where the removal was not, because **`amount_crore` exists in the schema the
+model can see** — it can name the field that is doing the conflating.
+
+**Why it is still a fair test:** it is a strictly harder defect than a removal in one sense (the
+schema can hold *a* number, so a careless auditor may accept it) and a fairer one in another (it
+is the defect the schema was actually written to avoid, and it is what v0.0.0 did). The
+document-side evidence needed to catch it is the same: two printed numbers, one field.
+
+## A6.3 The marker
+
+```
+(?=.*amount_crore)
+(?=.*(conflat|single field|one field|two (distinct )?(numbers|amounts|values)|
+       cannot (hold|represent|distinguish|separate)|merg|combine|collaps))
+```
+
+A **conjunction**: the field name that is doing the conflating, *and* conflation language. The
+conjunction is required because `amount_crore` also appears elsewhere in v0.4.0
+(`SellingShareholder`, `RelatedPartyTransaction`, `FundingSource`), so the field name alone is
+not specific to this defect.
+
+Derived from the defect's **definition** (one field holding two printed numbers), not from any
+observed model phrasing. Written and committed before the first C3-conflation call.
+
+## A6.4 Scope of run 4 — C3 only
+
+C1 and C2 were measured under the final protocol in run 3 (full schema, effort-matched panel) and
+**are not re-run**. Run 4 scores **C3 plus its matched `C4/objects` control only: 6 probes × 5
+models = 30 calls**, ≈ $5.
+
+New `--only` flag on `calibrate` supports this; it also prunes the control sections a re-run does
+not need, so a C3-only arm does not pay for `risk` and `financials` controls.
+
+**Unchanged:** thresholds (C3 ≥ 12/15; void rule), panel, documents, sections, prompt,
+`max_tokens=16000`, `reasoning.effort=medium`, full-schema auditing (A5), rationale-only
+paired-delta scoring (A2.3).
+
+## A6.5 What run 4 can and cannot conclude
+
+* **Pass (≥12/15 with controls clean):** all three pre-registered cells have then passed under
+  one coherent protocol, and D31 binding 2 is satisfied — the panel has demonstrated that it
+  rejects broken schemas and accepts intact ones, at the rate it pre-registered. The panel then
+  has authority for the 20-document gate.
+* **Fail:** the panel has no authority. A third distinct cause would then need diagnosing before
+  any further run, and the honest reading would shift toward "this panel cannot be calibrated on
+  this task", which is itself a finding about D31.
+* **Either way it does not license "the schema was verified",** and it does not settle the ~5
+  findings per control verdict, none of which is verified.
