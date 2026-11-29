@@ -260,11 +260,19 @@ def _ref_closure(schema: dict, start_refs: set[str]) -> set[str]:
 
 
 def scope_schema(schema: dict, kind: str) -> dict:
-    """The root schema reduced to ONE audited top-level key plus its ref closure.
+    """DEPRECATED 2026-11-29 — see pre-registration Amendment 5. DO NOT USE for scoring.
 
-    Sending all 36 $defs costs ~9k extra prompt tokens, which pushes the expensive panel
-    members over OpenRouter's in-flight budget and also asks the model to audit fields
-    that are irrelevant to the section in front of it.
+    This reduced the audited schema to one root key's `$ref` closure to save prompt tokens.
+    The four parallel channels (`evidence`, `disclosure_gaps`, `placeholders`, `caveats`) are
+    ROOT-level siblings, so they fell outside every closure and were absent from every
+    fragment the panel audited in runs 1-2c. The panel therefore spent its findings reporting
+    "there is no field for X" about a schema whose `caveats`/`disclosure_gaps` channels are
+    exactly where X belongs. Measured: giving models the full schema cuts findings ~40%
+    (`docs/p3/FINDINGS-probe-scope-2026-11-29.md`).
+
+    Kept only so the historical runs stay reproducible. The calibration path must pass the
+    FULL schema. Scoping also stopped being necessary once the provider limit was shown to be
+    account-specific rather than platform-wide (Amendment 2 §A2.6).
     """
     root_key = ROOT_KEY[kind]
     props = schema.get("properties", {})
@@ -583,7 +591,7 @@ def calibrate(
     verdicts: list[Verdict] = []
     with ThreadPoolExecutor(max_workers=workers) as ex:
         futs = {
-            ex.submit(_call, model, scope_schema(vs[var], kind), label, body, key): (var, doc, kind)
+            ex.submit(_call, model, vs[var], label, body, key): (var, doc, kind)
             for var, doc, kind, label, body, model in tasks
         }
         for i, fut in enumerate(futs, 1):

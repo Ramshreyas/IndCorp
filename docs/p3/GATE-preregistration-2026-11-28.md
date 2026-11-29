@@ -472,3 +472,52 @@ One repeated observation, recorded and **explicitly not used as evidence**: acro
 ## A4.6 Run 2c
 
 Full 90-call re-run under Amendments 2–4. All calls new; none reused.
+
+---
+
+# Amendment 5 (2026-11-29, before any full-schema verdict) — audit the whole schema
+
+## A5.1 What was wrong
+
+Amendment 1.2 scoped the audited schema to **one root key and its `$ref` closure**, to fit the
+run-1 account's in-flight allowance. The four parallel channels — `evidence`, `disclosure_gaps`,
+`placeholders`, `caveats` — are root-level siblings of `doc`/`issuer`/`risk_factors`/…, so they
+fell **outside every closure** and were absent from every audited fragment in runs 1, 2a, 2b
+and 2c.
+
+Those channels are the schema's designed answer to the panel's most frequent complaint. The
+panel was repeatedly reporting "there is no field for X" about a schema whose `caveats` and
+`disclosure_gaps` channels are precisely where X goes. Measured A/B on one section: full schema
+produced **−40%** findings (gpt-6.2-astra 15→9, claude-fable-5.2 5→3), and the survivors were
+structural rather than "no place to put this". Full analysis:
+`docs/p3/FINDINGS-probe-scope-2026-11-29.md`.
+
+**This withdraws the "v0.4.0 is not converged" conclusion** in
+`FINDINGS-gate-calibration-2c-2026-11-29.md` §4. It was drawn from a contaminated count.
+
+## A5.2 The change
+
+`scope_schema()` is **not used for the audited fragment**. Every verdict is produced against the
+complete v0.4.0 JSON Schema (33,640 chars, 40 `$defs`, ~9k prompt tokens).
+
+Pre-flight, all five members on the financials section at `max_tokens=16000`, `effort=medium`:
+every one returned `finish=stop` with valid JSON, no 402, ~$0.87 per probe-set (⇒ ~$16 per
+90-call run).
+
+**Unchanged:** thresholds (≥12/15, void rule), markers and scoring (A2.3), panel (A2.2),
+documents, sections, prompt, `max_tokens`, `reasoning.effort`.
+
+## A5.3 Why now and not earlier
+
+Scoping was justified by a provider limit that turned out to be **account-specific** (A2.6).
+Once the provider constraint was re-measured, its workaround should have been re-examined and
+was not. The scoping comment in the code explains the token budget and never states what the
+scope *removes* — which is how a workaround becomes a measurement error.
+
+## A5.4 Run 3
+
+Full 90-call re-run, full schema, Amendments 2–5. This is the first arm in which the control
+means what §2 of this document always assumed it meant.
+
+Runs 1, 2a, 2b and 2c remain **unscorable** and are not revised. Their token-level observations
+(truncation thresholds, effort defaults, provider ceilings) stand as mechanics.

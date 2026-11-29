@@ -61,7 +61,17 @@ to a constant. Amendment 1's paired-delta was the right instinct, but it assumes
 have already widened once (A2.3) and will not do it a second time: doing so after seeing
 results is p-hacking, and the honest read is that the instrument has no power on these cells.
 
-## 4. The substantive finding: v0.4.0 is not converged
+## 4. ~~The substantive finding: v0.4.0 is not converged~~ — WITHDRAWN 2026-11-29
+
+> **This section is withdrawn.** Verifying these findings against the documents exposed a defect
+> in the *probe*, not the schema: `scope_schema()` (Amendment 1.2) excluded the four parallel
+> channels (`evidence`, `disclosure_gaps`, `placeholders`, `caveats`), so the panel was auditing
+> a schema with its answer key removed. Giving models the full schema cuts findings ~40%.
+> The 199-finding count below is therefore **contaminated and must not drive v0.5.0**.
+> Superseded by `docs/p3/FINDINGS-probe-scope-2026-11-29.md`; fix in pre-registration
+> Amendment 5. The counts are retained unedited as the record of what the instrument produced.
+
+
 
 The control arm produced **199 findings across 45 verdicts** on the *intact* v0.4.0. Recurrence
 of crude themes (regex over model-authored text, quote fields stripped — indicative, **not
