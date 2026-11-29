@@ -9,6 +9,7 @@ figures and ceilings).
 from __future__ import annotations
 
 import sys
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -16,13 +17,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.6"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.7"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.6.0"
+    assert drhp.SCHEMA_VERSION == "0.7.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -617,3 +618,111 @@ def test_rejected_gate_candidate_left_out():
         "are borne by the Company.",
     )
     assert c.applies_to == "/offer/offer_expenses_crore"
+
+
+# ---------------------------------------------------------------------------
+# v0.7 — the pre-issue capital account (docs/p3/GATE-verdict-2-2026-11-29.md themes A-F)
+# ---------------------------------------------------------------------------
+
+
+def test_preference_class_separates_outstanding_from_conversion():
+    """H12: TVS p165 — 3,153,220 Series D CCPS convert into a MAXIMUM of 7,097,626 shares.
+
+    The ratio is not 1:1, so one field would conflate two printed numbers.
+    """
+    p = drhp.PreferenceShareClass(
+        class_name="Series D CCPS",
+        shares_outstanding=3_153_220,
+        converts_into_equity_shares=7_097_626,
+        conversion_trigger="prior to filing of the RHP with the RoC",
+        is_compulsorily_convertible=True,
+    )
+    assert p.shares_outstanding != p.converts_into_equity_shares
+    assert p.converts_into_equity_shares == 7_097_626
+    assert drhp.CapitalStructure().preference_shares == []
+
+
+def test_lock_ins_carry_counts_period_and_basis():
+    """H13: IRCON p107 — 18,810,315 shares, 20% of post-Offer capital, three years."""
+    li = drhp.LockIn(
+        holder_category="promoter",
+        shares=18_810_315,
+        pct_of_post_offer_capital=Decimal("20"),
+        period_months=36,
+        basis="post-Offer capital",
+    )
+    assert li.shares == 18_810_315
+    assert li.period_months == 36
+    cs = drhp.CapitalStructure(lock_ins=[li])
+    assert len(cs.lock_ins) == 1
+
+
+def test_authorised_capital_history_is_dated_and_split_by_class():
+    """H14: BPTP p82 — dated resolution, Rs.3,250m = 325,000,000 equity + Rs.250m preference."""
+    ch = drhp.AuthorisedCapitalChange(
+        resolution_date=date(2007, 7, 30),
+        amount_crore=drhp.Money(value_crore=Decimal("325.0000")),
+        equity_shares=325_000_000,
+        preference_amount_crore=drhp.Money(value_crore=Decimal("25.0000")),
+    )
+    assert ch.equity_shares == 325_000_000
+    assert ch.preference_amount_crore.value_crore == Decimal("25.0000")
+
+
+def test_share_premium_keeps_the_printed_rupee_figure():
+    """H14: GMR p87 — Rs.20,397,913,861.50 does not fit in 4 dp of a crore.
+
+    The canonical crore rounds; `source_value` must keep the exact printed figure. Recorded
+    rather than silently tolerated (v0.7 change log, 'RECORDED, NOT CHANGED').
+    """
+    m = drhp.Money(
+        value_crore=Decimal("2039.7914"),
+        source_unit=drhp.SourceUnit.WHOLE,
+        source_value=Decimal("20397913861.50"),
+        source_repr="20,397,913,861.50",
+    )
+    assert m.source_value == Decimal("20397913861.50")
+    assert m.value_crore == Decimal("2039.7914")
+
+
+def test_esop_pool_counts():
+    """H15: Tata Capital p83 — granted / lapsed / vested-not-exercised / exercised."""
+    e = drhp.EsopPool(
+        options_granted=73_106_031,
+        options_lapsed_forfeited=14_010_817,
+        options_vested_not_exercised=4_721_548,
+        options_exercised=44_266_193,
+    )
+    assert e.options_granted == 73_106_031
+    assert drhp.CapitalStructure().esop is None
+
+
+def test_pledges_carry_count_and_pledgee():
+    """H16: TVS p125 — absolute counts per promoter, named pledgee."""
+    p = drhp.Promoter(
+        name="T.S. Rajam Rubbers Private Limited",
+        pledges=[drhp.Pledge(shares=43_213_408, pledgee="Vistra ITCL (India) Limited")],
+    )
+    assert p.pledges[0].shares == 43_213_408
+    assert p.pledges[0].pledgee == "Vistra ITCL (India) Limited"
+    # the percentage field survives for filings that state only a total
+    assert drhp.Promoter().shares_pledged_pct is None
+
+
+def test_offer_allocation_is_a_list_not_fixed_fields():
+    """H17: IRCON p112/p103 — category splits and an employee reservation portion."""
+    o = drhp.Offer(
+        employee_reservation_shares=500_000,
+        allocations=[
+            drhp.OfferAllocation(
+                category="qib", pct_of_net_offer=Decimal("50"), note="5% of the QIB portion to MFs"
+            ),
+            drhp.OfferAllocation(category="nii", pct_of_net_offer=Decimal("15")),
+            drhp.OfferAllocation(category="retail", pct_of_net_offer=Decimal("35")),
+        ],
+    )
+    assert len(o.allocations) == 3
+    assert o.employee_reservation_shares == 500_000
+    assert {a.category for a in o.allocations} == {"qib", "nii", "retail"}
+    # no reservation is None, not 0 — absent != zero
+    assert drhp.Offer().employee_reservation_shares is None
