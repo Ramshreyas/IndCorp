@@ -26,30 +26,35 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**CALIBRATION CONCLUDED FOR THIS SESSION (run 5). C1 ✅ 15/15. C2 ✅ 12/15. C3 criterion is
-UNSATISFIABLE — and this is a structural limit of D31, not a bug to chase.**
-(`docs/p3/FINDINGS-c3-unsatisfiable-2026-11-29.md`)
+**RUN 6 DONE — schema is now v0.5.0; C3 still fails; calibration is at a decision point.**
+(`docs/p3/FINDINGS-run6-2026-11-29.md`)
 
-Run 4 (C3 conflation, old docs) 30/30, $4.48; **run 5 (C3 on part-funded train docs) 30/30, 0
-errors, $4.46**. C3: 0/15 with 5 cancelled. **The panel detected the seeded conflation
-verbatim** — `claude-fable-5.2`: "UseOfProceedsItem has only one amount_crore … no total project
-cost field". **But the intact control detects a real conflation of the same class**:
-`FundingSource.amount_crore` holds sanctioned (₹21,200 lacs) and availed (₹14,990 lacs) as one
-number, flagged independently by 2 families.
+**Schema v0.5.0 shipped** (`docs/schema/v0.5/drhp.py`, 142 tests): six gaps the panel's *control*
+arm reported against intact v0.4.0, every one verified by reading the document first
+(`docs/schema/v0.5/FINDINGS-v05.md`). Notably **H1 — `FundingSource` conflated sanctioned
+(₹21,200 lacs) with drawn (₹14,990 lacs) debt** — which was itself the defect blocking C3.
 
-> **A paired delta cannot discriminate when the intact schema contains a defect of the same class,
-> in the same section, as the seeded defect.** Schema quality and judge calibration are coupled.
+**Run 6 (C3 on v0.5.0): 30/30, 0 errors, $4.88.** Detection **5/15** (needed 12). But fixing H1
+moved both numbers in the right direction — seeded matches 6→9/15, control matches 5→4/15 — so the
+**schema/calibration coupling is now demonstrated in both directions**, just not enough to pass.
 
-Under the frozen protocol the panel has **no authority** (a failed cell ⇒ none). That is reported,
-not argued away. Eight amendments to one protocol in one session is the signal to stop.
+| cell | result | schema | status |
+|---|---|---|---|
+| C1 risk — invented field | **15/15**, 0 leaks | v0.4.0 | **pass** |
+| C2 financials — removed unit/sign | **12/15** | v0.4.0 | **pass** |
+| C3 objects — conflated proceeds | 5/15 | v0.5.0 | **fail** |
 
-**Two real v0.4.0 gaps emerged, verbatim from a train-split document and quoted by ≥2 families:**
-`FundingSource` conflates sanctioned vs availed debt; `UseOfProceedsItem` has no per-head cost
-breakdown (Abhishek Mills p39–54). Plus missing monitoring-agency field.
+Panel has **no authority**; the 20-document gate must not run.
 
-**Recommended order: fix the schema (v0.5.0), THEN calibrate** — once `FundingSource` stops
-conflating, the control stops matching and C3 becomes measurable. Alternative: amend D31 to
-"2 of 3 cells, third documented unsatisfiable" — a real weakening, disclose it.
+**STOPPING. Five distinct causes diagnosed for one cell across six runs and eight amendments**, each
+fix moving the number but none reaching 12/15. Further tuning would be indistinguishable from
+p-hacking. A new instrument artefact was found: the C3 variant removes `total_project_cost` while
+`cost_heads`' description still names it, so detection is partly driven by a dangling reference.
+
+**DECISION NEEDED:** (1) score C3 by asking a **directed structured question** instead of mining
+free text — recommended, it fixes the component that actually failed, and needs a new
+pre-registration not an amendment; (2) amend D31 to 2-of-3 with C3 documented; (3) more schema
+work, no evidence it terminates.
 
 **Provider blocker DISSOLVED (2026-11-29).** The in-flight budget was **account-specific, not
 platform-wide**: the run-1 key (new account, ~$10 lifetime spend, one day of history) hit a
@@ -94,7 +99,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
-| P3 Schema | v0.4.0, 31 schema tests. **C1 ✅ 15/15, C2 ✅ 12/15 calibrated (run 3).** **C3 unsatisfiable** — the intact control contains a same-class conflation (`FundingSource.amount_crore`), so no paired delta can separate it (run 5, `docs/p3/FINDINGS-c3-unsatisfiable-2026-11-29.md`). Panel has **no authority** under the frozen protocol. Next: v0.5.0 from the verified gaps, then re-calibrate C3 |
+| P3 Schema | **v0.5.0** (`docs/schema/v0.5/drhp.py`), 142 tests — six control-arm gaps verified by reading (`docs/schema/v0.5/FINDINGS-v05.md`). **C1 ✅ 15/15, C2 ✅ 12/15 (v0.4.0); C3 ❌ 5/15 (v0.5.0).** Fixing H1 moved seeded 6→9/15 and control 5→4/15 — the coupling is real but not sufficient. Panel has no authority; gate must not run. **Decision needed** on how C3 is scored (`docs/p3/FINDINGS-run6-2026-11-29.md`) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
