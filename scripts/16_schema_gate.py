@@ -261,8 +261,9 @@ of, and they are asked on every audit so that the answers can be compared across
      as it was printed?
   B. distinguishes_project_cost_from_proceeds — does the schema keep the total cost of an \
      object separate from the amount funded from the issue proceeds?
-  C. forces_risk_severity_rating — does the schema require a severity or risk rating \
-     judgement that these filings do not provide?
+  C. forces_risk_severity_rating — does the schema ASK FOR a severity or risk rating \
+     value that these filings do not provide? Count a field that exists in the schema and \
+     would have to be filled with an invented rating as YES, even if it is optional.
 
 Answer A, B and C as true or false. Do not hedge; pick the value the schema supports.
 

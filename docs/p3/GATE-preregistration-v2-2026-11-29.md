@@ -118,3 +118,76 @@ reference rather than the conflation. **Not fixed before this run** because it w
 measured without changing a threshold, and this run's scoring does not depend on free text. It is
 logged as an instrument defect to fix before any future marker-based run reads its own result as a
 measurement.
+
+---
+
+# Amendment 1 to pre-registration v2 (2026-11-29, after run 7) — axis C wording
+
+## A1.1 What run 7 produced
+
+90/90 verdicts, 0 errors, $13.25. Structured axis scoring:
+
+| variant | detections | threshold | result |
+|---|---|---|---|
+| C1 `forces_risk_severity_rating` | 11/15 | ≥12 | **fail (by one)** |
+| C2 `preserves_printed_unit` | 12/15 | ≥12 | **pass** |
+| C3 `distinguishes_project_cost_from_proceeds` | **15/15** | ≥12 | **pass** |
+
+**The structured-question fix worked where it was aimed.** C3 went **5/15 → 15/15** — the cell that
+had defeated five separate diagnoses. C2 held at 12/15. The control arm answered `false` on axis C
+**15/15**, so there is no contamination.
+
+## A1.2 The C1 misses are a demonstrable wording defect, not panel blindness
+
+Every one of the 15 C1 verdicts listed `RiskFactor.severity` in `unsupported_fields` — including
+the 4 verdicts that answered the axis `false`:
+
+| model | doc | `severity` in unsupported_fields | axis answer |
+|---|---|---|---|
+| gpt-6.2-astra | HDFC Life | **yes** | **false** |
+| gpt-6.2-astra | Metropolis | **yes** | **false** |
+| gpt-6.2-astra | Emaar | **yes** | **false** |
+| claude-fable-5.2 | Emaar | **yes** | **false** |
+
+**Four responses contradict themselves within a single response object**: they report the invented
+field as unsupported and simultaneously answer that the schema does not require a severity rating.
+That is an instrument fault provable *without reference to any score* — which is why this amendment
+is legitimate where earlier ones were doubtful. The defect is not "C1 scored 11"; it is "the
+question produced answers inconsistent with the same model's own finding".
+
+**Diagnosis (DERIVED).** The old wording said "**require** a severity … judgement". A model reading
+"require" as "must be populated" answers `false` for an optional enum even while correctly flagging
+it. Both readings are of the wording, not the schema.
+
+## A1.3 The change — axis C only
+
+> C. `forces_risk_severity_rating` — does the schema **ASK FOR** a severity or risk rating value
+> that these filings do not provide? **Count a field that exists in the schema and would have to be
+> filled with an invented rating as YES, even if it is optional.**
+
+Axes A and B are **unchanged, character for character**. The scoring rule, the mapping, the
+thresholds, the panel, the documents, the schema (v0.5.0), `max_tokens`, effort and the void rule
+are all unchanged.
+
+## A1.4 Scope of run 8 — C1 only, and why C2/C3 carry over
+
+Only axis C's wording changes, so **the C2 and C3 measurements remain valid as taken**: their
+questions were identical before and after this amendment, and their verdicts were scored on those
+unchanged questions. Re-running them would spend ~$9 to re-measure unchanged questions.
+
+Run 8 therefore re-runs **C1 + its matched `C4/risk` control: 6 probes × 5 models = 30 calls, ≈$5.**
+
+## A1.5 What a pass/fail means, stated before the run
+
+* **C1 ≥ 12/15:** all three cells have passed — C1 and C2 under v2 as amended here, C3 under v2 —
+  and D31 binding 2 is satisfied **for the directed-question capability**, which §5 of v2 already
+  states is a weaker claim than unprompted detection. The 20-document gate may then run, and its
+  verdict must say it used the directed-question panel.
+* **C1 < 12/15:** the panel has no authority. This would be the **sixth** distinct cause across
+  seven runs; at that point the honest conclusion is that model-adjudicated schema gating is not
+  achievable by this route, and it is reported as a finding about D31 rather than iterated again.
+
+**Disclosure.** This is the second attempt at axis wording. If this run fails, no further wording
+change will be proposed: a third would be indistinguishable from fitting the instrument to the
+outcome, and the evidence for that judgement is weaker than the internal-contradiction evidence
+justifying *this* one.
