@@ -607,3 +607,83 @@ paired-delta scoring (A2.3).
   this task", which is itself a finding about D31.
 * **Either way it does not license "the schema was verified",** and it does not settle the ~5
   findings per control verdict, none of which is verified.
+
+---
+
+# Amendment 7 (2026-11-29, before any run-5 verdict) — C3 probe documents
+
+## A7.1 The defect §4 could not supply a test for
+
+§4 states the rule: **"A defect is only a fair test where it can manifest."** C3's defect (one
+field holding two distinct printed numbers — the W2 conflation) was probed on Coffee Day 2015,
+SAEL 2025 and Emaar 2010. **All three are fully proceeds-funded**, verified verbatim:
+
+| document | text |
+|---|---|
+| SAEL 2025 | "The fund-requirements for the Objects are proposed to be met **entirely from the Net Proceeds**" |
+| Coffee Day 2015 | "The fund requirements described below are proposed to be **entirely funded from the Net Proceeds** of the Issue" |
+| Emaar 2010 (p109) | "The Company proposes to utilize an amount aggregating to Rs.836.16 million **from the Issue Proceeds**" |
+
+Where an object is wholly proceeds-funded, the project cost and the proceeds allocated are **the
+same number**. A schema with one `amount_crore` is then not visibly wrong, because there is
+nothing to conflate. C3 was therefore unmeasurable in these documents under **both** seed shapes
+tried — removal (run 3) and conflation (run 4). Runs 3's and 4's C3 cells were not tests of the
+panel.
+
+## A7.2 The document that manifests it is forbidden
+
+JSW Cement `2024-08-21` is the original W2 case (p142: "Out of the total estimated cost of
+₹26,972.50 million for the Nagaur Project, ₹…"), part-funded by a project loan. Its filing date
+falls inside the **test window** (D15: 2024-07-01 → 2025-12-31). AGENTS.md rule 3 forbids tuning
+against it. **Rejected.**
+
+## A7.3 The change
+
+The `objects` probe set becomes three **part-funded, train-split** documents — the case where
+total project cost exceeds the amount drawn from proceeds:
+
+| document | split | evidence (verbatim, page) |
+|---|---|---|
+| `abhishek-mills-limited_2006-06-05_drhp_v1` | train | p39: "**To part fund the Expansion Project**" … "**Means of Finance** — The entire requirement … funded through **rupee term loans** … **and the proceeds of the Issue**" |
+| `20-microns-limited_2008-03-25_drhp_v1` | train | p46: "**Means of Finance** … IDBI … sanction of **term loan to the extent of Rs** …" alongside "details of utilization of **Net Proceeds**" |
+| `abg-shipyard-ltd_2005-08-19_drhp_v1` | train | p39: "**Proposed Capital Expenditure** and **Means Of Finance**" — a two-column cost-vs-funding table |
+
+Coffee Day, SAEL and Emaar are **removed from the objects arm** (they remain unused by C3; no
+other cell probes objects). C1 (risk) and C2 (financials) probe sets are untouched.
+
+**This amends §4's "documents come from the 16 gate documents."** It touches neither the 4 unseen
+documents (the clause §4 exists to protect) nor the test split (rule 3). Disclosed as a §4
+amendment, not presented as pre-registered.
+
+## A7.4 Unchanged
+
+Full-schema auditing (A5); panel (A2.2); `max_tokens=16000` and `reasoning.effort=medium` (A3,
+A4); C3 seed = conflation and marker = conjunction of `amount_crore` + conflation language (A6 —
+specificity demonstrated at 0/15 control leaks in run 4); thresholds ≥12/15; void rule;
+rationale-only paired-delta scoring.
+
+C1 (15/15) and C2 (12/15) were measured under the final protocol in run 3 and are **not re-run**.
+
+## A7.5 Run 5 and what it settles
+
+C3 only: 6 probes × 5 models = **30 calls, ≈$5**.
+
+* **≥12/15 with controls clean ⇒ all three cells have passed under one protocol and D31 binding 2
+  is satisfied.** The panel has authority for the 20-document gate.
+* **<12/15 ⇒ the panel has no authority**, and after four distinct causes the honest reading shifts
+  from "find the next instrument bug" to "**this panel cannot be calibrated on this task**", which
+  is a finding about D31 itself and must be reported as one rather than iterated away.
+
+Neither outcome licenses "the schema was verified", and neither verifies the control-arm findings.
+
+## A7.6 Process note, recorded as the error pattern to inherit
+
+Three amendments (A2 vocabulary, A6 seed, A7 documents) went into one cell. **Only the third
+addressed the actual cause.** §4 already stated the rule that would have found it first. The
+correct diagnostic order when a cell fails is:
+
+1. **can this defect manifest in these documents?** (§4)
+2. is the marker discriminating? (scoring)
+3. is the seed shaped right? (defect design)
+
+This was done in the reverse order twice.

@@ -140,10 +140,27 @@ CALIB_DOCS: dict[str, tuple[str, ...]] = {
     ),
     # fresh-issue filings with a net-proceeds utilisation table (the docs where an
     # object carries both a cost and a proceeds allocation)
+    #
+    # AMENDED 2026-11-29 (pre-registration Amendment 7). The three documents used in runs 1-4
+    # (Coffee Day, SAEL, Emaar) are ALL fully proceeds-funded — verified verbatim: SAEL "met
+    # entirely from the Net Proceeds", Coffee Day "entirely funded from the Net Proceeds",
+    # Emaar "utilize an amount ... from the Issue Proceeds". Where an object is wholly
+    # proceeds-funded the project cost and the proceeds allocated are the SAME number, so the
+    # W2 conflation has nothing to manifest against. That is why C3 was unmeasurable under both
+    # a removal seed (run 3) and a conflation seed (run 4).
+    #
+    # §4's own rule: "A defect is only a fair test where it can manifest." These three are
+    # PART-FUNDED projects — total cost > proceeds allocated — which is the case W2 describes.
+    # All train split; JSW Cement (the original W2 case, 2024-08-21) is TEST split and forbidden
+    # by rule 3. Verified verbatim in docs/p3/FINDINGS-c3-not-manifestable-2026-11-29.md.
     "objects": (
-        "coffee-day-enterprises-limited_2015-06-30_drhp_v1",
-        "sael-industries-limited_2025-11-07_drhp_v1",
-        "emaar-mgf-land-limited_2010-10-04_drhp_v1",
+        # p39: "To part fund the Expansion Project" / "funded through rupee term loans ... and
+        # the proceeds of the Issue"
+        "abhishek-mills-limited_2006-06-05_drhp_v1",
+        # p46: "Means of Finance ... IDBI ... sanction of term loan to the extent of Rs ..."
+        "20-microns-limited_2008-03-25_drhp_v1",
+        # p39: "Proposed Capital Expenditure and Means Of Finance"
+        "abg-shipyard-ltd_2005-08-19_drhp_v1",
     ),
 }
 
