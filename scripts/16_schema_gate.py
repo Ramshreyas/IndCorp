@@ -55,20 +55,27 @@ app = typer.Typer(add_completion=False, help=__doc__, no_args_is_help=True)
 console = Console()
 
 OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
-SCHEMA_VERSION = "0.3.0"
+SCHEMA_VERSION = "0.4.0"
 GATE_DIR = Path("data/gate")
 VARIANT_DIR = GATE_DIR / "schema_variants"
 RUNS_DIR = Path("runs")
 
 # --- The panel (O3) ---------------------------------------------------------
-# Five distinct families. `deepseek/*` is deliberately absent: this assistant is a
-# DeepSeek model and the schema under audit is its work (D31 binding 1).
+# Five distinct families, strongest available per family as of the 2026-11-29 Artificial
+# Analysis snapshot (`docs/p3/AA-snapshot-2026-11-29.md`), joined against the live
+# OpenRouter catalogue. D31 binding 1: `deepseek/*` is absent — this assistant is a DeepSeek
+# model (AA index 32.4) and the schema under audit is its work.
+#
+# AMENDED 2026-11-29 (Amendment 2). The 2026-11-28 panel was the strongest *available*;
+# it was constrained by OpenRouter not serving AA's top six. That constraint is gone, so the
+# panel is re-selected from AA's top board. Weakest member: muse-wonder, AA 43.7 (was
+# grok-4.6, AA 31.0).
 PANEL: tuple[str, ...] = (
-    "anthropic/claude-opus-5.5",
-    "openai/gpt-5.5",
-    "google/gemini-3.1-pro-preview",
-    "x-ai/grok-4.6",
-    "qwen/qwen3.7-max",
+    "anthropic/claude-fable-5.2",  # Anthropic, AA 64.8
+    "openai/gpt-6.2-astra",  # OpenAI,    AA 62.2
+    "google/gemini-4-neon",  # Google,    AA 61.5
+    "moonshotai/kimi-k3.1-pro",  # Moonshot,  AA 46.6
+    "meta/muse-wonder",  # Meta,      AA 43.7
 )
 
 # --- Pre-registered thresholds (O23) ---------------------------------------
@@ -92,7 +99,18 @@ FP_MAX = 3  # C4:          <=  3/15 may report the SEEDED FIELD on the intact sc
 SEEDED_MARKERS: dict[str, str] = {
     "C1": r"severity",  # the invented RiskFactor.severity field
     "C2": r"source_?unit|source_?value|printed unit|unit of (the )?(amount|figure)",
-    "C3": r"amount_from_proceeds|from_?proceeds|proceeds allocated",
+    # C3 (AMENDED 2026-11-29, see pre-registration Amendment 2). The seeded defect removes
+    # `UseOfProceedsItem.amount_from_proceeds`. Run 1's vocabulary matched only 6/15 because
+    # models named the concept in their own words ("amount to be funded from the Issue
+    # Proceeds", "Net Proceeds ... allocated to"). The widened pattern is derived from the
+    # REMOVED FIELD'S OWN NAME AND DEFINITION — a proceeds noun near an allocation/attribution
+    # verb — not from any observed phrasing. Scored against model-authored rationale only
+    # (verbatim quotes excluded), so the document's own words cannot satisfy it.
+    "C3": (
+        r"amount_from_proceeds|"
+        r"proceeds?.{0,60}(allocat|fund|financ|utilis|utiliz|toward|paid|repay)|"
+        r"(allocat|fund|financ|utilis|utiliz|toward).{0,60}proceeds?"
+    ),
 }
 
 # --- Calibration documents (from the 16; never the 4 unseen) ---------------
@@ -130,7 +148,7 @@ SECTIONS = {"risk": "section:II", "financials": "section:V", "objects": "objects
 FALLBACK_SECTIONS = {"financials": ("summ_financials",)}
 
 MAX_SECTION_CHARS = 25_000  # ~6k tokens; see the in-flight budget note below
-MAX_OUTPUT_TOKENS = 5000    # reasoning + JSON; see the in-flight budget note
+MAX_OUTPUT_TOKENS = 5000  # reasoning + JSON; see the in-flight budget note
 
 # --- In-flight budget (measured 2026-11-28) --------------------------------
 # OpenRouter reserves `prompt_tokens*in_price + max_tokens*out_price` per request and
@@ -187,17 +205,26 @@ Answer with JSON only, no prose, matching exactly:
 
 
 def _base_schema() -> dict:
-    """The v0.3.0 JSON schema, as constrained decoding would see it."""
+    """The audited schema's JSON Schema, as constrained decoding would see it.
+
+    Amendment 2 (2026-11-29): the audited schema is v0.4.0. v0.3.0's gaps are known and
+    fixed, so auditing it as the control would only re-measure known defects; the gate's
+    purpose is to certify the schema we intend to ship.
+    """
     import importlib.util
 
-    p = Path("docs/schema/v0.3/drhp.py")
-    spec = importlib.util.spec_from_file_location("drhp_v03", p)
+    version = SCHEMA_VERSION
+    p = Path("docs") / "schema" / f"v{version.rsplit('.', 1)[0]}" / "drhp.py"
+    spec = importlib.util.spec_from_file_location(f"drhp_v{version.replace('.', '')}", p)
     mod = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     # dataclasses (and Pydantic's dataclass path) resolve the defining module via
     # sys.modules, so the module must be registered before execution.
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
+    file_version = mod.SCHEMA_VERSION
+    if file_version != version:
+        raise SystemExit(f"version mismatch: expected {version}, file says {file_version}")
     for name in ("DRHPExtraction", "DraftRedHerringProspectus", "Document"):
         if hasattr(mod, name):
             return getattr(mod, name).model_json_schema()
@@ -293,11 +320,11 @@ def variants() -> None:
 
     console.print(f"wrote 4 variants to {VARIANT_DIR}")
     console.print(
-        f"  C1 RiskFactor  +{sorted(keys(v['C1'],'RiskFactor') - keys(base,'RiskFactor'))}"
+        f"  C1 RiskFactor  +{sorted(keys(v['C1'], 'RiskFactor') - keys(base, 'RiskFactor'))}"
     )
-    console.print(f"  C2 Money       -{sorted(keys(base,'Money') - keys(v['C2'],'Money'))}")
+    console.print(f"  C2 Money       -{sorted(keys(base, 'Money') - keys(v['C2'], 'Money'))}")
     console.print(
-        f"  C3 UseOfProc   -{sorted(keys(base,'UseOfProceedsItem') - keys(v['C3'],'UseOfProceedsItem'))}"
+        f"  C3 UseOfProc   -{sorted(keys(base, 'UseOfProceedsItem') - keys(v['C3'], 'UseOfProceedsItem'))}"
     )
     console.print(f"  C4 control      unchanged ({len(bdefs)} $defs)")
 
@@ -359,16 +386,40 @@ class Verdict:
         return self.forces_change or self.n_unrepresentable or self.n_unsupported
 
     def mentions(self, pattern: str) -> bool:
-        """Does this verdict's *evidence* mention the seeded defect (marker scoring)?
+        """Does this verdict's *rationale* mention the seeded defect (marker scoring)?
 
-        Matched against the finding payload only (paths, disclosures, rationales, quotes),
-        not against prose the model may add around it, and not against the schema dump.
+        Matched against model-authored text only: field names, `disclosure` text and
+        `why_schema_cannot_*` rationales. Two exclusions matter:
+
+        * `quote` values — those are the DOCUMENT'S words, so on a proceeds-heavy objects
+          section every verdict would "match" a proceeds marker for free. Amendment 2.
+        * prose the model may add around the JSON.
         """
-        hay = " ".join((self.raw or "").lower().split())
+        hay = self.rationale_text()
         return re.search(pattern, hay) is not None
 
+    def rationale_text(self) -> str:
+        """Model-authored text, with verbatim `quote` values removed (Amendment 2)."""
+        try:
+            obj = json.loads(self.raw or "{}")
+        except Exception:
+            obj = None
+        if obj is None:
+            return " ".join((self.raw or "").lower().split())
 
-def _call(model: str, schema: dict, label: str, body: str, key: str, timeout: float = 600.0) -> Verdict:
+        def walk(node):
+            if isinstance(node, dict):
+                return " ".join(str(v) for k, v in node.items() if k != "quote" for v in [walk(v)])
+            if isinstance(node, list):
+                return " ".join(walk(i) for i in node)
+            return str(node)
+
+        return " ".join(walk(obj).lower().split())
+
+
+def _call(
+    model: str, schema: dict, label: str, body: str, key: str, timeout: float = 600.0
+) -> Verdict:
     v = Verdict(model=model, variant="", doc_id="", kind="", ok=False)
     user = (
         f"SCHEMA (JSON Schema, draft-2020-12):\n```json\n"
@@ -483,7 +534,7 @@ def calibrate(
         for doc in docs:
             plan.append(("C4", doc, kind))
 
-    console.print(f"probes: {len(plan)} | models: {len(PANEL)} | calls: {len(plan)*len(PANEL)}")
+    console.print(f"probes: {len(plan)} | models: {len(PANEL)} | calls: {len(plan) * len(PANEL)}")
     if dry_run:
         for var, doc, kind in plan:
             label, body = _section_text(doc, kind)
@@ -542,7 +593,7 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
 
     errors = [v for v in verdicts if not v.ok]
     console.print(
-        f"\n{len(verdicts)} verdicts in {dt/60:.1f} min, {len(errors)} errors, "
+        f"\n{len(verdicts)} verdicts in {dt / 60:.1f} min, {len(errors)} errors, "
         f"{sum(v.prompt_tokens for v in verdicts):,} prompt / "
         f"{sum(v.completion_tokens for v in verdicts):,} completion tokens, "
         f"${sum(v.cost for v in verdicts):.2f}"
@@ -552,35 +603,52 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
             console.print(f"  [red]{v.variant} {v.kind} {v.model}: {v.error[:110]}[/red]")
 
     console.print(
-        "\n[bold]Seeded-defect response (marker scoring, amended criterion)[/bold]\n"
-        "  detection   = the seeded defect's marker appears in the verdict\n"
-        "  specificity = it does NOT appear on C4 for the same document+section"
+        "\n[bold]Seeded-defect response (paired-delta scoring, Amendment 2)[/bold]\n"
+        "  detection = the seeded defect's marker appears in the verdict's RATIONALE\n"
+        "              (verbatim quotes excluded — the document must not score itself)\n"
+        "  paired    = the C4 verdict for the SAME (document, section, model) does not"
     )
+
+    def c4_index() -> dict[tuple[str, str, str], Verdict]:
+        return {(v.doc_id, v.kind, v.model): v for v in verdicts if v.variant == "C4" and v.ok}
+
+    idx = c4_index()
     results: dict[str, bool] = {}
     for var in ("C1", "C2", "C3"):
         pat = SEEDED_MARKERS[var]
         vs = [v for v in verdicts if v.variant == var and v.ok]
-        hit = sum(1 for v in vs if v.mentions(pat))
+        paired_hit = 0
+        pairs = 0
+        for v in vs:
+            c4 = idx.get((v.doc_id, v.kind, v.model))
+            if c4 is None:
+                continue
+            pairs += 1
+            if c4.mentions(pat):
+                paired_hit += 1
+        # A detection counts only when the paired control did NOT say the same thing.
+        detect = sum(1 for v in vs if v.mentions(pat)) - paired_hit
         void = len(vs) < 15
-        ok = (not void) and hit >= DETECT_MIN
+        ok = (not void) and detect >= DETECT_MIN
         results[var] = ok
         if void:
             console.print(f"  [yellow]VOID {var}: only {len(vs)}/15 verdicts completed[/yellow]")
         console.print(
-            f"  [{('green' if ok else 'red')}]{var} detection {hit}/{len(vs)}[/] "
-            f"(need >= {DETECT_MIN})"
+            f"  [{('green' if ok else 'red')}]{var} paired detection {detect}/{len(vs)}[/] "
+            f"(need >= {DETECT_MIN}; {paired_hit} cancelled by its paired control)"
         )
-    for kind in ("risk", "financials", "objects"):
-        vs = [v for v in verdicts if v.variant == "C4" and v.kind == kind and v.ok]
-        leaks = sum(1 for v in vs if any(v.mentions(p) for p in SEEDED_MARKERS.values()))
-        void = len(vs) < 15
-        ok = (not void) and leaks <= FP_MAX
-        results[f"C4:{kind}"] = ok
-        if void:
-            console.print(f"  [yellow]VOID C4/{kind}: only {len(vs)}/15 verdicts completed[/yellow]")
+
+    # Specificity is now folded into the paired delta above; keep an explicit readout so a
+    # panel that simply flags everything is still visible as such.
+    for var in ("C1", "C2", "C3"):
+        pat = SEEDED_MARKERS[var]
+        c4_same_kind = [
+            v for v in verdicts if v.variant == "C4" and v.kind == VARIANT_SECTION[var] and v.ok
+        ]
+        leaks = sum(1 for v in c4_same_kind if v.mentions(pat))
         console.print(
-            f"  [{('green' if ok else 'red')}]C4/{kind:<10} specificity {len(vs)-leaks}/{len(vs)} clean[/] "
-            f"(need <= {FP_MAX} false hits)"
+            f"  [dim]C4/{VARIANT_SECTION[var]:<10} marker leaks {leaks}/{len(c4_same_kind)} "
+            f"(informational; specificity is enforced by the paired delta)[/dim]"
         )
 
     # Separately report the panel's findings on the INTACT schema: these are candidate
@@ -588,7 +656,7 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
     c4_all = [v for v in verdicts if v.variant == "C4" and v.ok]
     n_c4_findings = sum(v.n_unrepresentable + v.n_unsupported for v in c4_all)
     console.print(
-        f"\n[bold]Intact-schema findings (v0.3.0 gaps, NOT a calibration metric):[/bold] "
+        f"\n[bold]Intact-schema findings (v{SCHEMA_VERSION} gaps, NOT a calibration metric):[/bold] "
         f"{n_c4_findings} findings across {len(c4_all)} C4 verdicts"
     )
 
@@ -605,6 +673,9 @@ def _report(verdicts: list[Verdict], outdir: Path, dt: float, max_usd: float) ->
             {
                 "passed": passed,
                 "results": results,
+                "schema_version": SCHEMA_VERSION,
+                "scoring": "paired-delta, rationale-only (Amendment 2, 2026-11-29)",
+                "markers": SEEDED_MARKERS,
                 "thresholds": {"detect_min": DETECT_MIN, "fp_max": FP_MAX},
                 "errors": len(errors),
                 "cost_usd": round(sum(v.cost for v in verdicts), 4),

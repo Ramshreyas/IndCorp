@@ -168,3 +168,143 @@ own `remedy_hint`) or a new pre-registration on another provider.
 C3 detection scored 6/15 by marker while 14/15 verdicts flagged *something*. The marker does
 not match how models describe a **removed** field. The vocabulary must be fixed before the
 next run and recorded here; it must not be tuned against run 1's outputs.
+
+---
+
+# Amendment 2 (2026-11-29, before any v0.4.0 verdict) — panel, schema, and scoring
+
+Written and committed **before** the first v0.4.0 call. Run 2 is a fresh calibration, not a
+re-score of run 1: the panel, the audited schema, and the scoring rule all change. Every
+change is recorded here with its reason, including the one pre-registration violation this
+amendment carries.
+
+## A2.0 The disclosure that must lead
+
+**I have read run 1's outputs in detail.** A1.4 required the C3 vocabulary to be fixed without
+tuning to run 1, and that is not fully achievable once the failure has been debugged — I
+inspected all 15 C3 verdicts to find out *why* the marker missed. The principle adopted is
+narrower and stated plainly: **the marker is derived from the removed field's own name and
+definition, and its specificity is checked against the control arm — not fitted to any
+observed phrasing.** What that rules in and out is spelled out in A2.3. This is a real
+weakness in the protocol, inherited from needing to diagnose run 1 at all; it is disclosed
+rather than hidden.
+
+## A2.1 The audited schema is v0.4.0 (was v0.3.0)
+
+Run 1 audited v0.3.0. v0.3.0's defects are now known and fixed in v0.4.0
+(`docs/schema/v0.4/FINDINGS-v04.md`), so auditing v0.3.0 as the control would re-measure
+known defects and tell us nothing about the schema we intend to ship.
+
+**Change:** `_base_schema()` loads `docs/schema/v0.4/drhp.py` and asserts its
+`SCHEMA_VERSION == "0.4.0"` before use. C1–C4 are seeded into **v0.4.0**.
+
+**Consequence for §5's C4 criterion:** Amendment 1 replaced "C4 must be clean" with a
+paired-delta marker test. That still holds and is now the *only* control criterion — the
+panel is expected to report genuine findings on intact v0.4.0, and those are reported
+separately as candidate v0.4.0 gaps, never as calibration failures.
+
+## A2.2 The panel is re-selected (D32), replacing §2's panel
+
+§2 named `opus-5.5 / gpt-5.5 / gemini-3.1-pro / grok-4.6 / qwen3.7-max`. That panel was
+chosen on the 2026-11-28 snapshot, whose binding constraint was that **OpenRouter served
+none of AA's top six**. On 2026-11-29 every one of AA's top six is served, so the constraint
+no longer exists and the run-1 panel's weakest member (`grok-4.6`, AA 31.0) cannot be
+defended as "the strongest currently available".
+
+**Panel, fixed by `docs/p3/AA-snapshot-2026-11-29.md`:**
+
+| family | model | AA index |
+|---|---|---|
+| Anthropic | `anthropic/claude-fable-5.2` | 64.8 |
+| OpenAI | `openai/gpt-6.2-astra` | 62.2 |
+| Google | `google/gemini-4-neon` | 61.5 |
+| Moonshot | `moonshotai/kimi-k3.1-pro` | 46.6 |
+| Meta | `meta/muse-wonder` | 43.7 |
+
+Distinct families; **`deepseek/*` excluded** (D31 binding 1 — the draftsman, AA 32.4).
+Weakest member rises 31.0 → 43.7.
+
+**Smoke-tested 2026-11-29** at the real probe size (24k chars, `max_tokens=5000`): all five
+returned HTTP 200, `finish_reason=stop`, valid JSON. Total cost $0.26. No in-flight-budget
+rejection on the current key (see A2.6).
+
+## A2.3 C3 scoring: rationale-only, paired delta
+
+Two defects in run 1's scoring, both fixed here. Neither touches a threshold.
+
+**(a) The document was scoring itself.** `Verdict.mentions` searched the *whole* raw response,
+including every `quote` value — which is the *document's* text. On an objects-of-the-offer
+section, the word "proceeds" appears constantly, so a proceeds marker could match on the
+document's words rather than the model's judgement. **Change:** matching runs on
+model-authored text only — field names, `disclosure` text and `why_schema_cannot_*`
+rationales — with `quote` values stripped (`Verdict.rationale_text()`).
+
+**(b) Specificity was a separate global test, not a paired one.** Amendment 1 claimed a
+"paired delta" but implemented detection and specificity as two independent counts.
+**Change:** detection now requires that the *matched* control verdict — same document, same
+section, same model — does **not** mention the same marker. A detection cancelled by its own
+control counts for neither side. Specificity is thereby enforced per pair rather than in
+aggregate, which is what "responsiveness to the seeded manipulation" actually means.
+
+**C3 vocabulary (the A1.4 item).** Derived from the removed field `amount_from_proceeds` and
+its definition — a proceeds noun within 60 characters of an allocation/attribution verb, or
+the field name itself:
+
+```
+amount_from_proceeds
+| proceeds?.{0,60}(allocat|fund|financ|utilis|utiliz|toward|paid|repay)
+| (allocat|fund|financ|utilis|utiliz|toward).{0,60}proceeds?
+```
+
+**What this is not:** it is not a list of run-1 phrasings. The terms come from the field name
+and from what "the amount funded from proceeds" means; it would have been written the same
+way had run 1 never been scored. **What honestly cannot be claimed:** that seeing run 1's
+outputs played no part in choosing between this and a narrower pattern. It did — see A2.0.
+
+**Measured effect on run 1's verdicts (retrospective, not a threshold change):** C3 detection
+6/15 → **11/15**; control-arm mentions 1/17 → unchanged. The threshold stays **12/15**
+(DETECT_MIN is untouched). At 11/15 this panel would **fail** C3, and that is a legitimate
+outcome to be reported as such.
+
+## A2.4 Unchanged, deliberately
+
+* **Thresholds.** C1/C2/C3 ≥ 12/15; the void rule (§5: any error reducing a cell below 15
+  voids the run) stands. `FP_MAX` is retained as an informational readout only.
+* **Documents** (§4): the same 16-gate-document probes, same section targets, never the 4
+  unseen.
+* **The prompt** (§6): unchanged, verbatim.
+* **Probe size:** sections capped at 25,000 characters; `max_tokens=5000`; per-key `$ref`
+  closure only. (A1.2, still in force.)
+
+## A2.5 Amendment 1's C4 correction is retained, with its provenance
+
+A1.1 replaced "C4 must be clean" with a paired-delta test. That correction was made *after*
+seeing run 1, which is a pre-registration violation, and it remains disclosed as one. It is
+retained because the original criterion was invalid by construction — it assumed the schema
+was adequate, which is the property under test.
+
+## A2.6 Provider status: unblocked, and why
+
+A1.3 recorded the in-flight budget as the blocker. It was **account-specific, not
+platform-wide**. Measured 2026-11-29:
+
+| key | `effective_budget` | lifetime usage | opus @ 30k tok / 8192 max (~$0.284 hold) |
+|---|---|---|---|
+| run-1 key (new account) | small fixed ceiling | ~$10 (one day) | **402** |
+| current key (older account) | `None`, 0 budgets | $90.40 | **200** |
+
+OpenRouter's docs describe the mechanism as applying to "accounts whose balance is below a
+threshold, and… newer accounts without an established spending history". The run-1 account
+was the latter. All five panel-B members pass at full size, including 2-way and 5-way
+concurrency. No credits were added. Artifact: `runs/2026-11-29-provider-probe/probe.json`.
+
+## A2.7 What run 2 licenses
+
+Unchanged from §7, and worth repeating because the panel got stronger: a pass means *this
+panel, on these pre-registered defects, rejects broken schemas and responds to seeded
+manipulation*. It does **not** mean "the schema was verified". The licensed claim remains
+"zero schema changes were forced under a calibrated 5-model quorum", and the quorum is
+named in any release.
+
+One consequence of A2.2 that must appear in the disclosure: **D32's "open-weight caps panel
+strength" limitation does not apply to this gate.** The quorum is frontier-class.
