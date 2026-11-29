@@ -26,31 +26,40 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**✅ PANEL IS CALIBRATED (run 7 + run 8, pre-registration v2). D31 binding 2 is satisfied.**
-(`docs/p3/FINDINGS-calibration-closed-2026-11-29.md`)
+**🎯 D28 GATE RUN — VERDICT: FAIL. 5 schema changes forced. Axis result clean (0/270 broken).**
+(`docs/p3/GATE-verdict-2026-11-29.md`)
 
-| cell | axis | detections | threshold |
-|---|---|---|---|
-| C1 invented field | `forces_risk_severity_rating` | **15/15** | ≥12 |
-| C2 removed unit/sign | `preserves_printed_unit` | **12/15** | ≥12 |
-| C3 conflated proceeds | `distinguishes_cost_from_proceeds` | **15/15** | ≥12 |
+**270 verdicts, 0 errors, $37.96, 23.5 min** — 20 documents × 3 sections × 5 models.
 
-Run 7: 90/90, 0 errors, $13.25. Run 8 (C1, reworded axis): 30/30, 0 errors, $3.73. Control arm
-answered axis C `false` **0/15**; self-contradictions **0** (was 4).
+**The strongest positive signal of the session: 0 of 270 verdicts answered ANY directed axis
+"broken"** — no document, no section showed v0.5.0 unable to represent the printed unit, unable to
+separate project cost from proceeds, or forcing an invented rating. The three defects that
+calibration seeded are absent from the gate corpus.
 
-**What fixed it:** free-text marker mining was replaced by a **directed structured question**, with
-a boolean in the JSON contract asked identically on seeded and control arms. C3 went **5/15 →
-15/15**. The failing component had always been the text matcher — the panel had described the
-seeded conflation correctly back in run 5.
+**But 5 forced changes were verified by reading** (7 candidates at ≥4/5 convergence, 1 rejected as
+caveat-sufficient):
+1. **Green Shoe Option / over-allotment** — Sahara p59: "the Loaned Shares shall not exceed **15%
+   of the Issue size**", plus named stabilising agent and share lender; p91 over-allotment funds
+   "form a part of the gross proceeds". `Offer` has nothing (it models the mirror-image
+   `pre_ipo_placement_*`).
+2. **Stated percentage ceilings on objects** — Coffee Day p123 "not exceed 25% of the Gross
+   Proceeds"; Pine Labs p25 "**35%** … combined, **25%** each individually". The stated cap has no
+   field, so `GCP_WITHIN_REGULATORY_CAP` cannot be computed, and its hardcoded 25% is wrong for
+   Pine Labs.
+3. **`already_deployed` split** — Sahara p91: Rs.13,937.74 lacs land + Rs.69,838.57 lacs
+   construction, "funded from internal accruals". One `Money` cannot hold two figures.
+4. **Pre-IPO placement per allottee** — TVS p85: three named CPPS allottees with counts and
+   amounts. H4 modelled only a ceiling (SAEL); a single document was not enough.
+5. **Promoter cost of acquisition** — TVS p83. `SellingShareholder.waca` exists, `Promoter` has none.
 
-**This licenses a WEAKER claim, and every release must say so:** "schema adequacy was adjudicated
-by a 5-model quorum answering *directed* representational questions", never "verified".
-Unprompted detection stands at C1 15/15, C2 12/15, **C3 5/15** (runs 3/6, marker scoring).
+**Rejected:** Hathway p71 issue-expense apportionment — purely qualitative, no amounts, so a
+`Caveat` carries it exactly. Recorded because a rejection shows the criterion discriminating.
 
-**Next: the 20-document gate.** Not yet run. Three things must be pre-registered first: (1) how the
-gate is scoped (whole DRHPs are ~500+ pages — it needs a per-section/CHUNK design); (2) which axes
-or open-ended findings count as "forces a change" — that is the gate's actual criterion; (3) the 4
-unseen documents must stay unread until it runs.
+**Coverage:** 54 of 60 possible probes; **`nuziveedu-seeds` has only 1 of 3 sections** (objects) —
+per §5 it cannot count as passing, recorded as a segmentation limitation.
+
+**v1.0.0 is NOT frozen.** Next: **v0.6.0** with these 5 changes, then re-gate under a fresh
+pre-registration. The gate's prior ("expected to fail") was correct and recorded before the run.
 
 **Provider status (corrected 2026-11-30):** the earlier "in-flight budget was account-specific"
 finding was **based on a misreading and is withdrawn** — `limit: 250 / limit_remaining: 242` is a
@@ -68,7 +77,7 @@ nothing is published.
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — the PANEL IS NOW CALIBRATED (2026-11-29), so it waits only on the gate's own pre-registration (scoping + criterion) |
+| P2 Parsing | **engineering done; GATE RUN → FAIL (2026-11-29).** Re-parse 1,947 ok; segmentation 58,222 sections (28% fallback, 1 gate doc under-covered); tables 61,723; reuse measured; gate docs pinned. **Gate: 270 verdicts, 0 errors, $37.96 → 5 forced changes** (`docs/p3/GATE-verdict-2026-11-29.md`). Axis result 0/270 broken. **v0.5.0 not frozen; v0.6.0 then re-gate** |
 | P3 Schema | **v0.5.0** (`docs/schema/v0.5/drhp.py`), 142 tests — six control-arm gaps verified by reading. **PANEL CALIBRATED 2026-11-29**: C1 15/15, C2 12/15, C3 15/15 under directed structured questions (`docs/p3/FINDINGS-calibration-closed-2026-11-29.md`). Claim is limited to *directed* questions — unprompted C3 is 5/15. Gate may now run once its scoping + criterion are pre-registered |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
