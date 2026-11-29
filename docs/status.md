@@ -26,27 +26,30 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**Calibration status: C1 ✅ 15/15, C2 ✅ 12/15, C3 ❌ — and C3 is now known to be an
-INAPPLICABLE TEST, not a panel failure.** 90/90 run 3 (full schema), 0 errors, $13.18; run 4
-(C3 conflation only) 30/30, 0 errors, $4.48.
+**CALIBRATION CONCLUDED FOR THIS SESSION (run 5). C1 ✅ 15/15. C2 ✅ 12/15. C3 criterion is
+UNSATISFIABLE — and this is a structural limit of D31, not a bug to chase.**
+(`docs/p3/FINDINGS-c3-unsatisfiable-2026-11-29.md`)
 
-C3 has now failed for three distinct causes, each real, and the third is decisive: **the W2 defect
-cannot manifest on any document §4 permits.** All three objects documents are *fully
-proceeds-funded* (verbatim, `FINDINGS-c3-not-manifestable-2026-11-29.md` §2), so project cost and
-proceeds allocated are the same number and a one-field schema is not visibly wrong. The only
-in-corpus document that manifests it (JSW Cement `2024-08-21`, p142) sits in the **test split**
-and is forbidden by rule 3. A train-split substitute was verified: **Abhishek Mills 2006 p39**
-("To part fund the Expansion Project … funded through rupee term loans … and the proceeds of the
-Issue").
+Run 4 (C3 conflation, old docs) 30/30, $4.48; **run 5 (C3 on part-funded train docs) 30/30, 0
+errors, $4.46**. C3: 0/15 with 5 cancelled. **The panel detected the seeded conflation
+verbatim** — `claude-fable-5.2`: "UseOfProceedsItem has only one amount_crore … no total project
+cost field". **But the intact control detects a real conflation of the same class**:
+`FundingSource.amount_crore` holds sanctioned (₹21,200 lacs) and availed (₹14,990 lacs) as one
+number, flagged independently by 2 families.
 
-**Proposed Amendment 7 (needs sign-off): add Abhishek Mills as the C3 probe document.** This
-amends §4's "documents from the 16", touches neither the unseen 4 nor the test split. Then run 5,
-C3 only (~$5).
+> **A paired delta cannot discriminate when the intact schema contains a defect of the same class,
+> in the same section, as the seeded defect.** Schema quality and judge calibration are coupled.
 
-**Process error to inherit:** §4 says "a defect is only a fair test where it can manifest". I
-applied it once and then, when C3 failed, redesigned the vocabulary (A2) and the seed (A6)
-without ever asking whether the defect could manifest in those documents. Two amendments and two
-runs went into an inapplicable test.
+Under the frozen protocol the panel has **no authority** (a failed cell ⇒ none). That is reported,
+not argued away. Eight amendments to one protocol in one session is the signal to stop.
+
+**Two real v0.4.0 gaps emerged, verbatim from a train-split document and quoted by ≥2 families:**
+`FundingSource` conflates sanctioned vs availed debt; `UseOfProceedsItem` has no per-head cost
+breakdown (Abhishek Mills p39–54). Plus missing monitoring-agency field.
+
+**Recommended order: fix the schema (v0.5.0), THEN calibrate** — once `FundingSource` stops
+conflating, the control stops matching and C3 becomes measurable. Alternative: amend D31 to
+"2 of 3 cells, third documented unsatisfiable" — a real weakening, disclose it.
 
 **Provider blocker DISSOLVED (2026-11-29).** The in-flight budget was **account-specific, not
 platform-wide**: the run-1 key (new account, ~$10 lifetime spend, one day of history) hit a
@@ -91,7 +94,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → v0.3.0 → **v0.4.0**, 31 schema tests. **C1 ✅ 15/15, C2 ✅ 12/15** (run 3, full schema, final protocol). **C3 ❌ but INAPPLICABLE** — all three permitted objects docs are fully proceeds-funded; the W2 defect has nothing to manifest against, and the one doc that has it is test-split. Proposed Amendment 7: probe C3 on Abhishek Mills 2006 (`docs/p3/FINDINGS-c3-not-manifestable-2026-11-29.md`) |
+| P3 Schema | v0.4.0, 31 schema tests. **C1 ✅ 15/15, C2 ✅ 12/15 calibrated (run 3).** **C3 unsatisfiable** — the intact control contains a same-class conflation (`FundingSource.amount_crore`), so no paired delta can separate it (run 5, `docs/p3/FINDINGS-c3-unsatisfiable-2026-11-29.md`). Panel has **no authority** under the frozen protocol. Next: v0.5.0 from the verified gaps, then re-calibrate C3 |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
