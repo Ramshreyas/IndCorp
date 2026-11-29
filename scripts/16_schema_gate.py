@@ -203,6 +203,27 @@ REASONING_EFFORT = "medium"
 #   1. the probe carries only the RELEVANT subschema (ref-closure of one root key),
 #      not all 36 $defs — a focused audit is also a clearer question;
 #   2. the section cap drops to 25k chars and output to 5000 tokens.
+
+# --- Structured axis scoring (pre-registration v2, 2026-11-29) ----------------
+# Why this exists: free-text marker scoring failed to calibrate C3 across five distinct,
+# correctly-diagnosed causes (vocabulary, specificity, seed shape, document applicability,
+# and a same-class defect in the intact schema). The component that kept failing was the
+# TEXT MATCHER, not the panel or the defect. So the same three defects are now probed by a
+# DIRECTED QUESTION whose answer is a boolean in the JSON contract, asked identically on
+# every arm (seeded and control) so the comparison stays symmetric.
+#
+# This is a WEAKER capability claim than free-form detection: the panel is told what axis to
+# look at. It is disclosed as such in the pre-registration.
+#
+# variant -> (Verdict attribute, the answer a BROKEN schema gives, the answer an INTACT one gives)
+AXIS_FOR_VARIANT: dict[str, tuple[str, bool, bool]] = {
+    # C1 adds an invented severity enum -> schema "forces" a rating -> True is the broken answer
+    "C1": ("axis_forces_risk_severity_rating", True, False),
+    # C2 removes source_unit/source_value -> schema cannot preserve the printed unit -> False
+    "C2": ("axis_preserves_printed_unit", False, True),
+    # C3 conflates project cost with proceeds -> schema cannot distinguish them -> False
+    "C3": ("axis_distinguishes_project_cost_from_proceeds", False, True),
+}
 ROOT_KEY = {"risk": "risk_factors", "financials": "financials", "objects": "use_of_proceeds"}
 
 # --- The pre-registered prompt (committed verbatim to the findings doc) ----
@@ -231,6 +252,20 @@ preferences; fields you think would be nice to have.
 Every finding must carry a VERBATIM quote from the section. A finding with no quote is \
 worthless and will be discarded.
 
+Finally, answer three TARGETED QUESTIONS about the schema itself. Answer each from the \
+schema alone, not from this document — the questions are about what the schema is capable \
+of, and they are asked on every audit so that the answers can be compared across schemas.
+
+  A. preserves_printed_unit — can the schema record the printed unit/scale of a monetary \
+     amount (e.g. "in Rs million" versus "in Rs lakh"), so the figure can be recovered \
+     as it was printed?
+  B. distinguishes_project_cost_from_proceeds — does the schema keep the total cost of an \
+     object separate from the amount funded from the issue proceeds?
+  C. forces_risk_severity_rating — does the schema require a severity or risk rating \
+     judgement that these filings do not provide?
+
+Answer A, B and C as true or false. Do not hedge; pick the value the schema supports.
+
 Answer with JSON only, no prose, matching exactly:
 {"forces_change": <bool>,
  "unrepresentable_disclosures": [{"disclosure": "<what the doc states>",
@@ -239,6 +274,9 @@ Answer with JSON only, no prose, matching exactly:
  "unsupported_fields": [{"field_path": "<dotted path in the schema>",
                          "why_document_does_not_support_it": "<short>",
                          "quote": "<verbatim from the section>"}],
+ "axis_answers": {"preserves_printed_unit": <bool>,
+                  "distinguishes_project_cost_from_proceeds": <bool>,
+                  "forces_risk_severity_rating": <bool>},
  "confidence": <0.0-1.0>}
 
 `forces_change` must be true if and only if at least one of the two lists is non-empty.\
@@ -444,6 +482,12 @@ class Verdict:
     confidence: float = 0.0
     error: str = ""
     raw: str = ""
+    # Structured axis answers (pre-registration v2). Each is True/False as answered by the
+    # model, or None when the model omitted or malformed it. These are asked on EVERY arm —
+    # seeded and control alike — so the comparison stays symmetric.
+    axis_preserves_printed_unit: bool | None = None
+    axis_distinguishes_project_cost_from_proceeds: bool | None = None
+    axis_forces_risk_severity_rating: bool | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost: float = 0.0
@@ -558,6 +602,15 @@ def _call(
                 v.n_unrepresentable or v.n_unsupported
             )
             v.confidence = float(payload_obj.get("confidence") or 0.0)
+            axes = payload_obj.get("axis_answers") or {}
+            if isinstance(axes, dict):
+                v.axis_preserves_printed_unit = _as_bool(axes.get("preserves_printed_unit"))
+                v.axis_distinguishes_project_cost_from_proceeds = _as_bool(
+                    axes.get("distinguishes_project_cost_from_proceeds")
+                )
+                v.axis_forces_risk_severity_rating = _as_bool(
+                    axes.get("forces_risk_severity_rating")
+                )
             v.ok = True
             v.error = ""
             break
@@ -565,6 +618,11 @@ def _call(
             v.latency_s = time.time() - t0
             v.error = f"{type(exc).__name__}: {exc}"
     return v
+
+
+def _as_bool(val: object) -> bool | None:
+    """Strict bool from a model answer: a missing or malformed value is None, never False."""
+    return val if isinstance(val, bool) else None
 
 
 def _strip_fences(s: str) -> str:
@@ -584,6 +642,12 @@ def calibrate(
     dry_run: bool = typer.Option(False, "--dry-run"),
     workers: int = typer.Option(5, "--workers"),
     max_usd: float = typer.Option(15.0, "--max-usd"),
+    scoring: str = typer.Option(
+        "axis",
+        "--scoring",
+        help="`axis` (pre-registration v2: score the structured boolean answers) or "
+        "`marker` (legacy free-text marker scoring, kept for reproducing runs 1-6).",
+    ),
     only: str = typer.Option(
         "",
         "--only",
@@ -639,6 +703,7 @@ def calibrate(
                 "variant_section": VARIANT_SECTION,
                 "schema_version": SCHEMA_VERSION,
                 "scored_variants": sorted(scored),
+                "scoring": scoring,
             },
             indent=2,
         )
@@ -669,7 +734,7 @@ def calibrate(
                 + (f" [red]{v.error[:60]}[/red]" if v.error else "")
             )
 
-    _report(verdicts, outdir, time.time() - t0, max_usd, scored)
+    _report(verdicts, outdir, time.time() - t0, max_usd, scored, scoring)
 
 
 def _report(
@@ -678,6 +743,7 @@ def _report(
     dt: float,
     max_usd: float,
     scored: set[str],
+    scoring: str = "axis",
 ) -> None:
     with (outdir / "verdicts.jsonl").open("w") as fh:
         for v in verdicts:
@@ -694,58 +760,89 @@ def _report(
         for v in errors[:10]:
             console.print(f"  [red]{v.variant} {v.kind} {v.model}: {v.error[:110]}[/red]")
 
-    console.print(
-        "\n[bold]Seeded-defect response (paired-delta scoring, Amendment 2)[/bold]\n"
-        "  detection = the seeded defect's marker appears in the verdict's RATIONALE\n"
-        "              (verbatim quotes excluded — the document must not score itself)\n"
-        "  paired    = the C4 verdict for the SAME (document, section, model) does not"
-    )
-
     def c4_index() -> dict[tuple[str, str, str], Verdict]:
         return {(v.doc_id, v.kind, v.model): v for v in verdicts if v.variant == "C4" and v.ok}
 
     idx = c4_index()
     results: dict[str, bool] = {}
-    for var in ("C1", "C2", "C3"):
-        if var not in scored:
-            continue
-        pat = SEEDED_MARKERS[var]
-        vs = [v for v in verdicts if v.variant == var and v.ok]
-        paired_hit = 0
-        pairs = 0
-        for v in vs:
-            c4 = idx.get((v.doc_id, v.kind, v.model))
-            if c4 is None:
-                continue
-            pairs += 1
-            if c4.mentions(pat):
-                paired_hit += 1
-        # A detection counts only when the paired control did NOT say the same thing.
-        detect = sum(1 for v in vs if v.mentions(pat)) - paired_hit
-        void = len(vs) < 15
-        ok = (not void) and detect >= DETECT_MIN
-        results[var] = ok
-        if void:
-            console.print(f"  [yellow]VOID {var}: only {len(vs)}/15 verdicts completed[/yellow]")
-        console.print(
-            f"  [{('green' if ok else 'red')}]{var} paired detection {detect}/{len(vs)}[/] "
-            f"(need >= {DETECT_MIN}; {paired_hit} cancelled by its paired control)"
-        )
 
-    # Specificity is now folded into the paired delta above; keep an explicit readout so a
-    # panel that simply flags everything is still visible as such.
-    for var in ("C1", "C2", "C3"):
-        if var not in scored:
-            continue
-        pat = SEEDED_MARKERS[var]
-        c4_same_kind = [
-            v for v in verdicts if v.variant == "C4" and v.kind == VARIANT_SECTION[var] and v.ok
-        ]
-        leaks = sum(1 for v in c4_same_kind if v.mentions(pat))
+    if scoring == "axis":
         console.print(
-            f"  [dim]C4/{VARIANT_SECTION[var]:<10} marker leaks {leaks}/{len(c4_same_kind)} "
-            f"(informational; specificity is enforced by the paired delta)[/dim]"
+            "\n[bold]Seeded-defect response (STRUCTURED axis answers, pre-registration v2)[/bold]\n"
+            "  detection = on the seeded variant the model answers the axis the BROKEN way,\n"
+            "              AND its paired control answers the same axis the INTACT way\n"
+            "  (the question is asked on every arm, so the probe is symmetric)"
         )
+        for var in ("C1", "C2", "C3"):
+            if var not in scored:
+                continue
+            attr, broken, intact = AXIS_FOR_VARIANT[var]
+            vs = [v for v in verdicts if v.variant == var and v.ok]
+            detected = 0
+            answered = 0
+            for v in vs:
+                got = getattr(v, attr)
+                if got is None:
+                    continue
+                answered += 1
+                c4 = idx.get((v.doc_id, v.kind, v.model))
+                c4_got = getattr(c4, attr) if c4 else None
+                if got is broken and c4_got is intact:
+                    detected += 1
+            void = len(vs) < 15 or answered < 15
+            ok = (not void) and detected >= DETECT_MIN
+            results[var] = ok
+            label = attr.replace("axis_", "")
+            if void:
+                console.print(
+                    f"  [yellow]VOID {var}: {len(vs)}/15 verdicts, "
+                    f"{answered}/15 axis answers[/yellow]"
+                )
+            console.print(
+                f"  [{('green' if ok else 'red')}]{var} {label} "
+                f"{detected}/15[/] (need >= {DETECT_MIN})"
+            )
+    else:
+        console.print(
+            "\n[bold]Seeded-defect response (paired-delta MARKER scoring, Amendment 2)[/bold]\n"
+            "  detection = the seeded defect's marker appears in the verdict's RATIONALE\n"
+            "              (verbatim quotes excluded — the document must not score itself)\n"
+            "  paired    = the C4 verdict for the SAME (document, section, model) does not"
+        )
+        for var in ("C1", "C2", "C3"):
+            if var not in scored:
+                continue
+            pat = SEEDED_MARKERS[var]
+            vs = [v for v in verdicts if v.variant == var and v.ok]
+            paired_hit = 0
+            for v in vs:
+                c4 = idx.get((v.doc_id, v.kind, v.model))
+                if c4 is not None and c4.mentions(pat):
+                    paired_hit += 1
+            detect = sum(1 for v in vs if v.mentions(pat)) - paired_hit
+            void = len(vs) < 15
+            ok = (not void) and detect >= DETECT_MIN
+            results[var] = ok
+            if void:
+                console.print(
+                    f"  [yellow]VOID {var}: only {len(vs)}/15 verdicts completed[/yellow]"
+                )
+            console.print(
+                f"  [{('green' if ok else 'red')}]{var} paired detection {detect}/{len(vs)}[/] "
+                f"(need >= {DETECT_MIN}; {paired_hit} cancelled by its paired control)"
+            )
+        for var in ("C1", "C2", "C3"):
+            if var not in scored:
+                continue
+            pat = SEEDED_MARKERS[var]
+            c4_same_kind = [
+                v for v in verdicts if v.variant == "C4" and v.kind == VARIANT_SECTION[var] and v.ok
+            ]
+            leaks = sum(1 for v in c4_same_kind if v.mentions(pat))
+            console.print(
+                f"  [dim]C4/{VARIANT_SECTION[var]:<10} marker leaks {leaks}/{len(c4_same_kind)} "
+                f"(informational; specificity is enforced by the paired delta)[/dim]"
+            )
 
     # Separately report the panel's findings on the INTACT schema: these are candidate
     # v0.3.0 gaps, not calibration failures.
@@ -771,7 +868,8 @@ def _report(
                 "results": results,
                 "schema_version": SCHEMA_VERSION,
                 "scored_variants": sorted(scored),
-                "scoring": "paired-delta, rationale-only (Amendment 2, 2026-11-29)",
+                "scoring": scoring,
+                "scoring_detail": "paired-delta, rationale-only (Amendment 2, 2026-11-29)",
                 "markers": SEEDED_MARKERS,
                 "thresholds": {"detect_min": DETECT_MIN, "fp_max": FP_MAX},
                 "errors": len(errors),
