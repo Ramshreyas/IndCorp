@@ -1,6 +1,6 @@
 # Status — read this first
 
-Last updated: **2026-11-28**, session 8 (closed). Next session starts at **schema v0.4.0**.
+Last updated: **2026-11-29**, session 9 (closed). Next session starts at **Step 2 (re-panel)**.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
 *why* (decisions D1–D32), this file holds *where we are and what is next*.
@@ -28,8 +28,9 @@ gated on a calibration run.**
 
 **Calibration run 1 is VOID** (28/90 calls lost to OpenRouter's in-flight budget), so the
 panel has no authority and the 20-document gate has **not been reached**. The run was still
-useful: the intact-v0.3.0 control produced **8 real schema gaps**, two verified verbatim.
-**Next session starts at schema v0.4.0** — see "Next actions".
+useful: the intact-v0.3.0 control produced **ten schema gaps** (the "8" was shorthand — two
+more were in the §3.3 table), and this session verified all ten verbatim and encoded them in
+**v0.4.0** (`docs/schema/v0.4/FINDINGS-v04.md`). **Step 3 is done; Step 2 (re-panel) is next.**
 
 **D31 is a real risk, recorded as one.** It reintroduces a weaker form of the circularity
 AGENTS.md rule 2 exists to prevent: models will certify a schema that models will later be
@@ -55,7 +56,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → **v0.3.0**, 26 tests. **Calibration run 1 VOID** (28/90 throttled) but found **8 real v0.3.0 gaps** — nested `RiskFactor.group_heading`, INR-only `SourceUnit` vs AED/MUR litigation, insurer two-statement `FinancialYear`, consolidated/standalone, capital commitments, secured/unsecured borrowings, `LitigationCase.affects` subsidiary, `RiskFactor.heading` length cap. **Next action: v0.4.0** (`docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §3) |
+| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → v0.3.0 → **v0.4.0**, 31 schema tests. **v0.4.0 written** — all ten calibration-run gaps verified verbatim then encoded (`docs/schema/v0.4/FINDINGS-v04.md`): nested risk headings, foreign-currency `Money`, insurer two-statement `FinancialYear`, consolidated/standalone, capital commitments, secured/unsecured borrowings, `LitigationCase.affects` subsidiary, quantified-risk data, heading length, risk body. **Next: Step 2 re-panel** |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
@@ -71,8 +72,10 @@ docs/schema/v0.1/drhp.py                superseded draft, 13 checks
 docs/schema/v0.1/FINDINGS-batch2.md     C1–C5 corrections, N1–N4 findings, claims ledger
 docs/schema/v0.2/drhp.py                superseded draft, 13 checks
 docs/schema/v0.2/FINDINGS-v02.md        six changes, OFS_EXCLUDED decision, open items
-docs/schema/v0.3/drhp.py                current contract (v0.3.0), 13 checks
+docs/schema/v0.3/drhp.py                superseded draft (v0.3.0), 13 checks
 docs/schema/v0.3/FINDINGS-v03.md        Offer share-count fields, deferred share check
+docs/schema/v0.4/drhp.py                current contract (v0.4.0), ten G1–G10 changes
+docs/schema/v0.4/FINDINGS-v04.md        verification of all ten gaps (verbatim quotes)
 docs/schema/claims.jsonl                machine-readable claims ledger (14 rows)
 docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 contradicted
 docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
@@ -109,25 +112,29 @@ tests/test_boilerplate_weights.py        3 tests pinning scalar vs vectorised we
 scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
 scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse,14_boilerplate_minhash,15_select_gate}.py
 runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  123 passing
+tests/                                  135 passing
 data/samples/                           3 RHPs + extracted text (gitignored)
 ```
 
 ## Next actions, in order — the plan agreed for 2026-11-29
 
 **Order is "3 then 2" (human-decided 2026-11-28): fix the schema first, then re-panel.**
-Gating v0.3.0 is wasted work when the evidence already says it must change.
+**Step 3 is now DONE; Step 2 is next.** Gating was never run against v0.3.0.
 
-### Step 3 — write schema v0.4.0 (do this first)
-1. **v0.4.0 from the 8 gaps** in `docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §3. Only two are verified verbatim so far; verify the rest before encoding them:
-   * `RiskFactor.group_heading` is one string but DRHPs print **two nested levels** (verified: HDFC Life p25–68, `INTERNAL RISKS` → `Risks Related to Our Business`). 4/4 model families agreed.
-   * `SourceUnit` is INR-only but litigation is disclosed in **AED / MUR** (verified: Metropolis p20–49). Also violates the "preserve `source_unit` verbatim" rule.
-   * `FinancialYear` holds one `revenue_crore`/`pat_crore`, but insurers file **two primary statements** (Policyholders' Revenue Account + Shareholders' P&L).
-   * no consolidated/standalone dimension; missing capital commitments; secured/unsecured borrowings conflated; `LitigationCase.affects` has no `subsidiary`; `is_quantified` boolean drops the data; `RiskFactor.heading` `maxLength=400` too short.
-2. **Bump to v0.4.0 with contract tests per change.** Never mutate v0.3.0 in place (AGENTS.md rule 4).
-3. **Keep provenance tags** — most of these are model *candidates*, not verified facts. Label each OBSERVED / DERIVED / JUDGEMENT.
+### Step 3 — write schema v0.4.0 ✅ DONE this session
+1. **v0.4.0 written** (`docs/schema/v0.4/drhp.py`) from the calibration-run gaps. The
+   "8 gaps" was shorthand — the §3.3 table held **ten**, and all ten are now encoded:
+   nested risk headings (G1), foreign-currency `Money` (G2), insurer two-statement
+   `FinancialYear` (G3), consolidated/standalone (G4), capital commitments (G5),
+   secured/unsecured borrowings (G6), subsidiary litigation (G7), quantified-risk data
+   (G8), heading length (G9), risk body (G10).
+2. **Every gap verified against the corpus before encoding** — page numbers + verbatim
+   quotes in `docs/schema/v0.4/FINDINGS-v04.md`, each labelled OBSERVED / DERIVED /
+   JUDGEMENT. Nothing was carried forward as an unverified model candidate.
+3. **12 new contract tests** (`tests/test_schema.py` 19 → 31; suite 123 → 135), v0.4
+   lint-clean. v0.3.0 left untouched (rule 4); `docs/schema/README.md` updated.
 
-### Step 2 — re-panel on HF Inference Providers
+### Step 2 — re-panel on HF Inference Providers (next)
 4. **Blocked right now: `ARTIFICIAL_ANALYSIS_API_KEY` is not set.** The V2 API and the MCP both return 401; the legacy `/api/v2/data/*` endpoint was retired 2026-11-04 (410). Needed to select the panel per **D32**.
 5. **Take a fresh AA snapshot** (public leaderboard, no key — see `docs/p3/AA-snapshot-2026-11-28.md`), **join it against what the chosen provider actually serves**, and commit both into the new pre-registration before any verdict (**D32 binding 1**). Then build the open-weight panel on HF Inference Providers (`HF_TOKEN` is set) — Qwen / Kimi / GLM / Llama. **DeepSeek stays excluded** (D31 binding 1: the draftsman scores 32 on AA's index; V4 Pro scores 23). Note the open-weight route caps panel strength below the frontier tier — record that as a disclosed limitation, not a footnote.
 6. **Re-run calibration against v0.4.0 paired with v0.3.0**, and fix the **C3 marker vocabulary before the run** (pre-registration A1.4) — do not tune it to run 1's outputs.
@@ -202,6 +209,47 @@ scans cannot be recovered from the title and stay honestly in `no_text_layer`.
 ---
 
 # Session log (newest first)
+
+## Session 9 — 2026-11-29 (schema v0.4.0 — Step 3 complete)
+
+**Goal:** execute Step 3 of the 2026-11-29 plan — write schema v0.4.0 from the
+calibration-run gaps, verifying the unverified ones against the corpus before encoding.
+
+**Done**
+- Verified all **ten** gaps from `docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §3
+  against the parsed corpus — HDFC Life p25/p32/p41/p347, Metropolis p17/p21/p27, Emaar
+  p468/p501/p514/p525/p526/p570/p597/p598 — not just the two already verbatim. The "8
+  gaps" was shorthand: the §3.3 table held ten (risk `body` and quantified-risk data
+  were the two missing from the status note's list).
+- Wrote `docs/schema/v0.4/drhp.py` encoding all ten (G1–G10): nested `subgroup_heading`;
+  `Money.currency` + currency-agnostic `SourceUnit` + nullable `value_crore` + a
+  cross-currency validator; `FinancialYear.statement_kind`; `list[Financials]` +
+  `ConsolidationBasis`; capital commitments; secured/unsecured borrowings;
+  `LitigationAffects` enum with `subsidiary`; `RiskQuantification` (replaces
+  `is_quantified`); heading cap 400→1000; `RiskFactor.body`.
+- Wrote `docs/schema/v0.4/FINDINGS-v04.md` — page numbers + verbatim quotes, each change
+  labelled OBSERVED / DERIVED / JUDGEMENT.
+- 12 new contract tests (`tests/test_schema.py` 19→31; suite 123→135). v0.4 lint-clean;
+  v0.3.0 and all older versions untouched (rule 4). Updated `docs/schema/README.md`.
+
+**Got wrong / flagged**
+1. **The "8 gaps" count did not match findings §3.3, which held ten.** The status note's
+   list compressed "risk body" and "quantified-risk data" into the other bullets. I
+   enumerated §3.3 directly and encoded all ten, recording the discrepancy rather than
+   trusting the shorthand.
+2. **`pytest.raises(Exception)` is lint error B017.** First draft asserted a blind
+   `Exception` for the cross-currency validator; ruff caught it, changed to
+   `pydantic.ValidationError`. *Lesson: assert the specific exception the contract raises.*
+3. **A quoted `-> "Money":` return annotation trips UP037** under `from __future__ import
+   annotations`. Removed the quotes.
+4. **`make lint` is already red repo-wide (111 errors, mostly UP042 `str, Enum` across
+   the frozen schema files).** v0.4 would have added 15 more; I used `StrEnum` in the new
+   file so my files lint clean without touching the frozen drafts. Recorded, not fixed
+   repo-wide.
+
+**Open / next**
+- Step 2: re-panel on HF Inference Providers (fresh AA snapshot + availability join, C3
+  marker vocabulary fixed first, then calibration against v0.4.0 paired with v0.3.0).
 
 ## Session 8 — 2026-11-28 (re-parse finished; text-reuse R5/R6 first pass)
 

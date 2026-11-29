@@ -9,7 +9,8 @@ schema version it was produced under.
 | `0.0.0` | `v0/drhp.py` | **Draft, superseded.** Written before any real document was read. Its internal `SCHEMA_VERSION` string said `0.1.0` as a placeholder — ignore it; the directory is the truth. Kept unmodified as the record of what we assumed. |
 | `0.1.0` | `v0.1/drhp.py` | **Superseded by `0.2.0`.** Reviewed page-by-page against JSW Cement RHP (774pp). See `v0/FINDINGS-jsw-cement.md`. Its 3-value `RiskCategory` was later found to be issuer-specific (C1). |
 | `0.2.0` | `v0.2/drhp.py` | **Superseded by `0.3.0`.** Six mechanical corrections from a two-issuer batch review (NBFC + 100% OFS): see `v0.1/FINDINGS-batch2.md` and `v0.2/FINDINGS-v02.md`. |
-| `0.3.0` | `v0.3/drhp.py` | **Current draft.** Adds share-count fields to `Offer` (C3's counts-vs-amounts asymmetry): see `v0.3/FINDINGS-v03.md`. Still not v1 — the field set has not met the convergence criterion. |
+| `0.3.0` | `v0.3/drhp.py` | **Superseded by `0.4.0`.** Adds share-count fields to `Offer` (C3's counts-vs-amounts asymmetry): see `v0.3/FINDINGS-v03.md`. Still not v1 — the field set has not met the convergence criterion. |
+| `0.4.0` | `v0.4/drhp.py` | **Current draft.** Absorbs the ten gaps found by the D31 calibration run's intact-v0.3.0 control, all verified against the corpus before encoding: see `v0.4/FINDINGS-v04.md`. Still not v1 — convergence (D28/D31) has not been met. |
 
 ## Rules
 

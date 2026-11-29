@@ -12,14 +12,17 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.3"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.4"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.3.0"
+    assert drhp.SCHEMA_VERSION == "0.4.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -167,13 +170,17 @@ def test_use_of_proceeds_item_money_fields_are_optional():
 
 
 def test_deleted_fields_stay_deleted():
-    """severity, subcategory and the invented RiskCategory must not creep back."""
+    """severity, subcategory, the invented RiskCategory and the v0.3 `is_quantified`
+    boolean must not creep back (v0.4, G8)."""
     fields = set(drhp.RiskFactor.model_fields)
     assert "severity" not in fields
     assert "subcategory" not in fields
     assert "category" not in fields
+    assert "is_quantified" not in fields
     assert not hasattr(drhp, "RiskCategory")
     assert "group_heading" in fields
+    assert "subgroup_heading" in fields
+    assert "quantification" in fields
 
 
 def test_risk_group_heading_is_verbatim_and_optional():
@@ -231,3 +238,169 @@ def test_schema_is_emittable_for_grammar_generation():
     schema = drhp.DRHPExtraction.model_json_schema()
     assert "properties" in schema
     assert len(schema["properties"]) >= 20
+
+
+# ---------------------------------------------------------------------------
+# v0.4 — the ten verified gaps (docs/schema/v0.4/FINDINGS-v04.md)
+# ---------------------------------------------------------------------------
+
+
+def test_source_unit_is_currency_agnostic_scale():
+    """G2: `SourceUnit` is now a scale; the ISO code lives on `Money.currency`."""
+    assert {u for u in drhp.SourceUnit} == {
+        drhp.SourceUnit.WHOLE,
+        drhp.SourceUnit.LAKH,
+        drhp.SourceUnit.MILLION,
+        drhp.SourceUnit.CRORE,
+        drhp.SourceUnit.UNKNOWN,
+    }
+    # the INR-specific members from v0.3 must not survive
+    assert not hasattr(drhp.SourceUnit, "RUPEES")
+
+
+def test_foreign_currency_money_is_preserved_not_converted():
+    """G2: AED 5.97 million keeps its currency and scale; value_crore stays None."""
+    m = drhp.Money(
+        currency="AED",
+        source_unit=drhp.SourceUnit.MILLION,
+        source_value=Decimal("5.97"),
+        source_repr="AED 5.97 million",
+    )
+    assert m.currency == "AED"
+    assert m.source_unit is drhp.SourceUnit.MILLION
+    assert m.source_value == Decimal("5.97")
+    assert m.value_crore is None  # never invent an exchange rate
+
+
+def test_cross_currency_conversion_is_rejected():
+    """G2: a Money with a foreign currency must not carry an INR-canonical value."""
+    with pytest.raises(ValidationError):
+        drhp.Money(currency="AED", value_crore=Decimal("1.0"))
+
+
+def test_inr_money_still_accepts_value_crore():
+    """G2: the INR path is unchanged in spirit."""
+    m = drhp.Money(
+        currency="INR",
+        value_crore=Decimal("10.3800"),
+        source_unit=drhp.SourceUnit.MILLION,
+        source_value=Decimal("103.80"),
+    )
+    assert m.value_crore == Decimal("10.3800")
+    assert m.currency == "INR"
+
+
+def test_risk_factor_two_level_group_heading():
+    """G1: INTERNAL RISKS -> Risks Related to Our Business -> numbered item."""
+    r = drhp.RiskFactor(
+        group_heading="INTERNAL RISKS",
+        subgroup_heading="Risks Related to Our Business",
+        heading="1. We may be unable to implement our growth strategies",
+    )
+    assert r.group_heading == "INTERNAL RISKS"
+    assert r.subgroup_heading == "Risks Related to Our Business"
+    # flat documents keep the sub-level absent
+    assert drhp.RiskFactor(heading="Competition in the cement industry").subgroup_heading is None
+
+
+def test_risk_heading_accepts_long_printed_heading():
+    """G9: a real heading measured 430 chars; the cap is now 1000."""
+    long_heading = (
+        "Our Company is currently not in possession of certain of its secretarial records "
+        "and filings for the period since its incorporation until 2010. There have also "
+        "been inadvertent discrepancies in relation to certain secretarial records and "
+        "filings by our Company. Accordingly, we cannot assure you that our Company will "
+        "not be subject to any action, including monetary penalties, by the relevant "
+        "regulatory authority in this regard."
+    )
+    assert 400 < len(long_heading) <= 1000
+    assert drhp.RiskFactor(heading=long_heading).heading == long_heading
+
+
+def test_risk_quantification_holds_the_number():
+    """G8: a quantified risk stores its number, not just a boolean."""
+    r = drhp.RiskFactor(
+        heading="9. Following the listing ... our Promoters will collectively control ...",
+        quantification=[
+            drhp.RiskQuantification(
+                subject="promoter post-offer shareholding",
+                value=Decimal("81.30"),
+                unit="pct",
+                qualifier=drhp.Qualifier.APPROXIMATE,
+            )
+        ],
+    )
+    assert r.quantification[0].value == Decimal("81.30")
+    assert r.quantification[0].qualifier is drhp.Qualifier.APPROXIMATE
+    # unquantified risks carry an empty list, not a False boolean
+    assert drhp.RiskFactor(heading="plain risk").quantification == []
+
+
+def test_risk_factor_has_body_for_enumerated_detail():
+    """G10: enumerated detail lives in `body`, not `summary`."""
+    r = drhp.RiskFactor(
+        heading="9. ...",
+        summary="promoter control risk",
+        body="... each of HDFC and Standard Life Mauritius shall have the right to: "
+        "(i) nominate one Director ... (ii) nominate up to two Directors ...",
+    )
+    assert "(i)" in r.body
+    assert r.summary == "promoter control risk"
+
+
+def test_financial_year_statement_kind():
+    """G3: an insurer files two primaries per period."""
+    revenue = drhp.FinancialYear(
+        fiscal_year="FY2017", statement_kind=drhp.StatementKind.REVENUE_ACCOUNT
+    )
+    pnl = drhp.FinancialYear(
+        fiscal_year="FY2017", statement_kind=drhp.StatementKind.PROFIT_AND_LOSS
+    )
+    assert revenue.statement_kind is drhp.StatementKind.REVENUE_ACCOUNT
+    assert pnl.statement_kind is drhp.StatementKind.PROFIT_AND_LOSS
+    # ordinary company defaults to a single P&L
+    assert drhp.FinancialYear().statement_kind is drhp.StatementKind.PROFIT_AND_LOSS
+
+
+def test_financials_carries_consolidation_basis_and_commitments():
+    """G4 + G5: one block per consolidation scope, with capital commitments."""
+    block = drhp.Financials(
+        consolidation_basis=drhp.ConsolidationBasis.CONSOLIDATED,
+        capital_commitments_crore=drhp.Money(value_crore=Decimal("0.0000")),
+        capital_commitments_note="amount not separately disclosed as it cannot be ascertained",
+    )
+    assert block.consolidation_basis is drhp.ConsolidationBasis.CONSOLIDATED
+    assert block.capital_commitments_note != ""
+    # the root holds a list, so a dual-basis company can store both
+    x = drhp.DRHPExtraction()
+    x.financials.append(drhp.Financials(consolidation_basis=drhp.ConsolidationBasis.CONSOLIDATED))
+    x.financials.append(drhp.Financials(consolidation_basis=drhp.ConsolidationBasis.STANDALONE))
+    assert [f.consolidation_basis for f in x.financials] == [
+        drhp.ConsolidationBasis.CONSOLIDATED,
+        drhp.ConsolidationBasis.STANDALONE,
+    ]
+
+
+def test_borrowings_split_secured_unsecured():
+    """G6: secured and unsecured borrowings are separate fields."""
+    year = drhp.FinancialYear(
+        total_borrowings_crore=drhp.Money(value_crore=Decimal("100.0000")),
+        secured_borrowings_crore=drhp.Money(value_crore=Decimal("60.0000")),
+        unsecured_borrowings_crore=drhp.Money(value_crore=Decimal("40.0000")),
+    )
+    assert year.secured_borrowings_crore.value_crore == Decimal("60.0000")
+    assert year.unsecured_borrowings_crore.value_crore == Decimal("40.0000")
+
+
+def test_litigation_affects_has_subsidiary():
+    """G7: `affects` is a closed enum with `subsidiary`."""
+    case = drhp.LitigationCase(affects=drhp.LitigationAffects.SUBSIDIARY)
+    assert case.affects is drhp.LitigationAffects.SUBSIDIARY
+    assert {a for a in drhp.LitigationAffects} == {
+        drhp.LitigationAffects.ISSUER,
+        drhp.LitigationAffects.PROMOTER,
+        drhp.LitigationAffects.DIRECTOR,
+        drhp.LitigationAffects.GROUP_COMPANY,
+        drhp.LitigationAffects.SUBSIDIARY,
+        drhp.LitigationAffects.OTHER,
+    }
