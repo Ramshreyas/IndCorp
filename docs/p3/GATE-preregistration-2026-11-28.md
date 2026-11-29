@@ -388,3 +388,87 @@ rises; ~45–70 minutes at 5 workers.
 
 Re-run from scratch under the same Amendment 2 design with `MAX_OUTPUT_TOKENS=16000`.
 All 90 calls are new; none are reused from run 2a.
+
+---
+
+# Amendment 4 (2026-11-29, run 2b abandoned at 22/90) — reasoning effort is pinned
+
+## A4.1 What happened
+
+Run 2b ran under Amendment 3 (`max_tokens=16000`). C1 completed cleanly at 15/15. C2 then
+failed on the same member for a different reason: `gemini-4-neon` burned **all 16,000**
+completion tokens on the HDFC Life financials section (773.9 s) and returned empty content,
+leaving C2 at 14/15 and voiding the cell.
+
+Raising the ceiling again is not the fix. The measurement:
+
+| config | finish | out tok | reasoning tok | content | JSON ok |
+|---|---|---|---|---|---|
+| gemini, no `reasoning` param, mt=16000 | **length** | 16,000 | — | **empty** | no |
+| gemini, `effort=medium`, mt=16000 | stop | 7,190 | 6,485 | 2,887 | yes |
+| gemini, `effort=low`, mt=16000 | stop | 2,293 | 1,783 | 2,053 | yes |
+
+**Left unpinned, this member's reasoning length is unbounded and inconsistent** — the same
+prompt shape completed the *risk* section and then ran away on the *financials* section.
+
+## A4.2 The confound this exposed
+
+Querying `GET /api/v1/models` for the five members' `reasoning.default_effort`:
+
+| member | default effort | reasoning budget |
+|---|---|---|
+| `moonshotai/kimi-k3.1-pro` | **max** | ~95% of the output limit |
+| `anthropic/claude-fable-5.2` | high | ~80% |
+| `openai/gpt-6.2-astra` | medium | ~50% |
+| `google/gemini-4-neon` | medium | ~50% |
+| `meta/muse-wonder` | medium | ~50% |
+
+**The panel was never effort-matched.** Runs 1, 2a and 2b compared five judges at five
+different thinking budgets chosen by the provider, not by us. That is a confound in every
+prior arm, and it is exactly the caveat flagged in `AA-snapshot-2026-11-29.md` §1 ("must not
+be read as a like-for-like effort-matched comparison") — here it became a hard blocker, not
+a footnote.
+
+## A4.3 The change
+
+Every request now carries an explicit `"reasoning": {"effort": "medium"}`.
+
+`REASONING_EFFORT = "medium"`; all five members advertise `medium` in
+`reasoning.supported_efforts`, so this is inside each model's supported set.
+
+**Two reasons, and the second is the stronger one:**
+
+1. **Operational** — it bounds reasoning so content is emitted and no cell voids on an empty
+   response at a fixed `max_tokens`. (Measured above.)
+2. **Scientific** — a quorum whose members think for wildly different budgets is not measuring
+   the same thing five times. Pinning effort makes D31's "five independent judges" claim
+   actually about judgement rather than about allocation policy.
+
+`medium` rather than `low` because `low` allocates ~20% of the limit and measurably shortened
+answers (2,053 vs 2,887 content chars above); these are judges, and the AA index that selected
+them is measured at high effort. `medium` is the conservative middle, and it is a **judgement
+call, recorded as one** — it is the kind of parameter that could bias a marginal verdict either
+way, and it is disclosed rather than buried.
+
+**Unchanged:** thresholds (≥12/15, void rule), markers and scoring (A2.3), documents, sections,
+prompt, panel membership, section cap, `max_tokens=16000`.
+
+## A4.4 Cost, disclosed
+
+Effort-pinned output runs ~2–7k tokens per call. Estimated **~$12–14** for 90 calls (up from
+~$8–12 in A3.3). Wall-clock ~50–80 min at 5 workers.
+
+## A4.5 What may and may not be said about runs 2a and 2b
+
+Neither is scorable — both were stopped before `_report`, neither wrote `verdicts.jsonl`, and
+both had cells below 15 by construction. **No threshold was tuned to either.** The only
+observations drawn from them are mechanical (which members truncate, at what token counts),
+and those are recorded in A3.2/A4.1 rather than treated as panel results.
+
+One repeated observation, recorded and **explicitly not used as evidence**: across runs 2a and
+2b, every completed C1 verdict flagged an unsupported field, consistent with the invented
+`severity` field being detected. It is not cited as a calibration result.
+
+## A4.6 Run 2c
+
+Full 90-call re-run under Amendments 2–4. All calls new; none reused.

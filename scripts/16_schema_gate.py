@@ -152,9 +152,16 @@ MAX_OUTPUT_TOKENS = 16_000
 # ^ AMENDED 2026-11-29 (pre-registration Amendment 3). Was 5000, which TRUNCATED reasoning:
 # the real task needs 5-8k reasoning tokens before the first content character, so
 # gemini-4-neon and kimi-k3.1-pro returned EMPTY content at finish=length and voided C1/C2.
-# Measured on the true prompt: gemini 5048-6127 reasoning tokens, kimi 7715. 16000 gives
-# headroom. A larger max_tokens raises only the per-request HOLD, not the charge (measured
-# accepted at a ~$0.69 hold). No threshold and no scoring rule changes with this.
+# A larger max_tokens raises only the per-request HOLD, not the charge.
+
+# AMENDED 2026-11-29 (pre-registration Amendment 4). Every panel member defaults to a
+# DIFFERENT reasoning effort (measured from GET /api/v1/models: kimi="max", fable="high",
+# gpt-6.2-astra/gemini-4-neon/muse-wonder="medium"), so the panel was never effort-matched
+# and one member's thinking was unbounded — gemini burned all 16000 tokens on the dense
+# financials section and emitted nothing. Pinning a single effort fixes both: it bounds
+# reasoning so content is always emitted, and it makes the comparison like-for-like.
+# All five members advertise "medium" in `supported_efforts`.
+REASONING_EFFORT = "medium"
 
 # --- In-flight budget (measured 2026-11-28) --------------------------------
 # OpenRouter reserves `prompt_tokens*in_price + max_tokens*out_price` per request and
@@ -447,6 +454,8 @@ def _call(
             "messages": messages,
             "temperature": 0,
             "max_tokens": MAX_OUTPUT_TOKENS,
+            # Amendment 4: pin effort so the panel is effort-matched and reasoning is bounded.
+            "reasoning": {"effort": REASONING_EFFORT},
         }
         if use_format:
             payload["response_format"] = {"type": "json_object"}
