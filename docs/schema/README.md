@@ -11,7 +11,8 @@ schema version it was produced under.
 | `0.2.0` | `v0.2/drhp.py` | **Superseded by `0.3.0`.** Six mechanical corrections from a two-issuer batch review (NBFC + 100% OFS): see `v0.1/FINDINGS-batch2.md` and `v0.2/FINDINGS-v02.md`. |
 | `0.3.0` | `v0.3/drhp.py` | **Superseded by `0.4.0`.** Adds share-count fields to `Offer` (C3's counts-vs-amounts asymmetry): see `v0.3/FINDINGS-v03.md`. Still not v1 — the field set has not met the convergence criterion. |
 | `0.4.0` | `v0.4/drhp.py` | **Superseded by `0.5.0`.** Absorbs the ten gaps found by the D31 calibration run's intact-v0.3.0 control, all verified against the corpus before encoding: see `v0.4/FINDINGS-v04.md`. |
-| `0.5.0` | `v0.5/drhp.py` | **Current draft.** Six gaps found by the calibration panel's *control* arm on intact v0.4.0, each then verified by reading the document: sanction-vs-drawn debt, capex by head, monitoring agency/grading/trustees, pre-IPO placement, per-period auditors, Other Matters vs qualifications. See `v0.5/FINDINGS-v05.md`. Still not v1. |
+| `0.5.0` | `v0.5/drhp.py` | **Superseded by `0.6.0`.** Six gaps found by the calibration panel's *control* arm on intact v0.4.0, each then verified by reading the document: sanction-vs-drawn debt, capex by head, monitoring agency/grading/trustees, pre-IPO placement, per-period auditors, Other Matters vs qualifications. See `v0.5/FINDINGS-v05.md`. Still not v1. |
+| `0.6.0` | `v0.6/drhp.py` | **Current draft.** Five changes forced by the D28 gate and verified by reading: Green Shoe Option, `already_deployed` breakdown+funding, per-allottee pre-IPO placement, stated percentage ceilings, promoter cost of acquisition. One gate candidate rejected as caveat-sufficient and recorded. See `v0.6/FINDINGS-v06.md`. |
 
 ## Rules
 

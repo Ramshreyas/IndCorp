@@ -16,13 +16,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.5"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.6"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.5.0"
+    assert drhp.SCHEMA_VERSION == "0.6.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -514,3 +514,106 @@ def test_v05_still_forbids_extra_keys():
 
     with pytest.raises(ValidationError):
         drhp.CostHead(head="Building", unexpected_field=1)  # type: ignore[call-arg]
+
+
+# ---------------------------------------------------------------------------
+# v0.6 — the five changes the D28 gate forced (docs/p3/GATE-verdict-2026-11-29.md)
+# ---------------------------------------------------------------------------
+
+
+def test_green_shoe_option_is_modelled():
+    """H7: Sahara p59 — 'the Loaned Shares shall not exceed 15% of the Issue size'."""
+    o = drhp.Offer(
+        green_shoe_option=True,
+        green_shoe_max_pct_of_issue_size=Decimal("15"),
+        green_shoe_stabilising_agent="JM Financial",
+        green_shoe_share_lender="Mr. Subrata Roy Sahara",
+        green_shoe_window_days=30,
+        green_shoe_adds_to_gross_proceeds=True,
+    )
+    assert o.green_shoe_option is True
+    assert o.green_shoe_max_pct_of_issue_size == Decimal("15")
+    assert o.green_shoe_window_days == 30
+    assert o.green_shoe_adds_to_gross_proceeds is True
+    # absent by default, and never conflated with the (opposite-direction) pre-IPO placement
+    assert drhp.Offer().green_shoe_option is False
+    assert drhp.Offer().pre_ipo_placement_reduces_fresh_issue is False
+
+
+def test_already_deployed_breakdown_and_funding():
+    """H8: Sahara p91 — two printed components, funded from internal accruals."""
+    item = drhp.UseOfProceedsItem(
+        already_deployed=drhp.Money(value_crore=Decimal("837.7631")),
+        already_deployed_breakdown=[
+            drhp.CostHead(
+                head="acquisition of land/development rights",
+                amount_crore=drhp.Money(value_crore=Decimal("139.3774")),
+            ),
+            drhp.CostHead(
+                head="development and construction costs",
+                amount_crore=drhp.Money(value_crore=Decimal("698.3857")),
+            ),
+        ],
+        already_deployed_funding=[drhp.FundingSource(source="internal accruals")],
+    )
+    assert len(item.already_deployed_breakdown) == 2
+    assert item.already_deployed_funding[0].source == "internal accruals"
+
+
+def test_pre_ipo_placement_allottees():
+    """H9: TVS p85 — three named CPPS allottees with counts and amounts."""
+    a = drhp.PlacementAllottee(
+        name="Allanzers Fin Net Private Limited",
+        instrument_class="Series E CPPS",
+        securities_count=2_777_778,
+        amount_crore=drhp.Money(value_crore=Decimal("50.0000")),
+    )
+    o = drhp.Offer(
+        pre_ipo_placement_crore=drhp.Money(value_crore=Decimal("1000.0000")),
+        pre_ipo_placement_allottees=[a],
+    )
+    assert o.pre_ipo_placement_allottees[0].securities_count == 2_777_778
+    assert o.pre_ipo_placement_allottees[0].instrument_class == "Series E CPPS"
+    # a filing that states only a ceiling leaves the list empty
+    assert drhp.Offer().pre_ipo_placement_allottees == []
+
+
+def test_stated_percentage_caps_are_data_not_constants():
+    """H10: Coffee Day 25%; Pine Labs 35% combined / 25% each. The cap is not a constant."""
+    item = drhp.UseOfProceedsItem(stated_max_pct_of_proceeds=Decimal("25"))
+    uop = drhp.UseOfProceeds(
+        items=[item], stated_combined_cap_pct=Decimal("35"), stated_cap_basis="gross_proceeds"
+    )
+    assert uop.items[0].stated_max_pct_of_proceeds == Decimal("25")
+    assert uop.stated_combined_cap_pct == Decimal("35")
+    assert uop.stated_cap_basis == "gross_proceeds"
+    # the check still exists and is still conditional — it just now has inputs
+    assert drhp.CHECK_SPEC[drhp.CheckId.GCP_WITHIN_REGULATORY_CAP].computability is (
+        drhp.Computability.CONDITIONAL
+    )
+
+
+def test_promoter_cost_of_acquisition():
+    """H11: TVS p83 — disclosed for promoters and selling shareholders side by side."""
+    p = drhp.Promoter(name="A Promoter", cost_of_acquisition_per_share_rupees=Decimal("12.5000"))
+    s = drhp.SellingShareholder(name="A Seller", waca_per_share_rupees=Decimal("8.7500"))
+    assert p.cost_of_acquisition_per_share_rupees == Decimal("12.5000")
+    assert s.waca_per_share_rupees == Decimal("8.7500")
+    assert drhp.Promoter().cost_of_acquisition_per_share_rupees is None
+
+
+def test_rejected_gate_candidate_left_out():
+    """Hathway p71 (issue-expense apportionment) was rejected as caveat-sufficient.
+
+    The rejection must stay a rejection: no expense-bearer model was added.
+    """
+    assert "expense_bearer" not in drhp.Offer.model_fields
+    assert "expense_apportionment" not in drhp.Offer.model_fields
+    # the caveat channel is the documented home for it
+    c = drhp.Caveat(
+        applies_to="/offer/offer_expenses_crore",
+        kind=drhp.CaveatKind.OTHER,
+        text="Certain issue expenses are shared with selling shareholders pro rata; all others "
+        "are borne by the Company.",
+    )
+    assert c.applies_to == "/offer/offer_expenses_crore"
