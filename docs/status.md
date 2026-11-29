@@ -26,43 +26,42 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**🎯 RE-GATE (v0.6.0) → FAIL: 28 candidates, 16 in `capital_structure` — never audited before.
-v0.7.0 now written from themes A–F; themes G–L remain unverified.**
-(`docs/p3/GATE-verdict-2-2026-11-29.md`, `docs/schema/v0.7/FINDINGS-v07.md`)
+**🎯 GATE 3 → VOID (spend cap $85.04 at 475/490 + Pine Labs 2/5 sections). 18 NEW candidates, and
+they exposed the session's dominant error class.**
+(`docs/p3/GATE-verdict-3-void-2026-11-29.md`)
 
-Re-gate: **490 verdicts, 0 errors, $78.45, 44.7 min**. **Axis result 0/490 broken — for the second
-gate running.** Across 20 documents × 5 sections × 5 models the panel never found the schema unable
-to preserve the printed unit, unable to separate project cost from proceeds, or forcing an invented
-rating. **The design holds; the coverage did not.**
+**VOID, not failed — both causes mine.** Pre-registration v5 §4 caps spend at $85 and voids on
+exceed; actual **$85.04**. My estimate was $78 — the third underestimate this session. The cut-off
+left Pine Labs at 2/5 sections (needs ≥3). 18 candidates are therefore **leads, not gate output**.
 
-| section | candidates | probed before? |
-|---|---|---|
-| **capital** | **16** | **no** |
-| legal | 7 | no |
-| objects | 3 | yes — 5 forced at gate 1 |
-| financials | 2 | yes |
-| risk | 0 | yes |
+**The 18 candidates are mostly NEW, not repeats.** 4 of them converge on a defect I introduced in
+v0.8.0 an hour earlier:
 
-Widening coverage did not find more of the same — it found a **different, larger hole**. Gate 1's
-five forced changes were all in `objects` (offer mechanics); gate 2's are overwhelmingly pre-issue
-capital structure. 7 → 28 candidates is coverage, not regression, but the honest read is that **gate
-1 only looked where the schema was strongest**.
+> **`litigation_materiality_threshold_pct_of_revenue` is WRONG.** Verified across **5 documents**:
+> IRCON p693 = 1% of **revenue**; Metropolis p515 = **2% of consolidated PAT**; SAEL p646, Tata p632,
+> Tolins p413 = **5% of average absolute PAT**. Four of five use PAT. I built the field from IRCON
+> alone and **put the basis in the name**, so the pipeline would write 2 and 5 into a field called
+> `..._of_revenue`. That is the information-destruction class the schema exists to prevent, added
+> while fixing an information-destruction bug. Separately, **creditor** materiality is a different
+> policy (SAEL p659: 5% of total trade payables) — v0.8 conflated the two.
 
-**v0.7.0 (`docs/schema/v0.7/drhp.py`, 155 tests)** — one coherent pass on the pre-issue capital
-account, all 16 quotes checked against the page: `PreferenceShareClass` (with `shares_outstanding`
-and `converts_into_equity_shares` SEPARATE — TVS 3,153,220 CCPS → *up to* 7,097,626 shares),
-`LockIn`, `AuthorisedCapitalChange`, `EsopPool`, `Pledge`, `OfferAllocation` + share premium,
-shareholder count, employee reservation.
+**The dominant error class, now with three instances:** generalising a field from ONE document.
+1. `pre_ipo_placement_*` from SAEL → TVS forced a per-allottee list (v0.6 H9).
+2. `…_pct_of_revenue` from IRCON → wrong on basis for 4 of 5 documents (**v0.8.0 is wrong now**).
+3. CWIP/intangibles split into two fields → GMR prints ONE combined balance.
+I wrote "one document is not enough to generalise a field" into `v0.7/FINDINGS-v07.md` and then
+committed instances 2 and 3 in the next version.
 
-**§4.4 held:** candidate #27 (HDFC Life offer expenses) is the REJECTED Hathway theme — not encoded.
+**Process fix required before v0.9.0:** no field may be encoded from **fewer than three documents**,
+and **no field name may assert a basis the documents do not share**. Materiality becomes
+`MaterialityPolicy{scope, basis, pct, amount_crore, lookback}` as a list — basis as data.
 
-**Recorded, not changed:** `Money.value_crore` at 4 dp = ₹10,000 granularity; GMR's ₹20,397,913,861.50
-rounds. `source_value` keeps the exact figure, so accepted — but noted, not silently tolerated.
+**Also corrected:** `FINDINGS-v08.md` claims "all 28 candidates adjudicated". **That is wrong** —
+theme G (Tata pre-RHP rights issue) was listed in the gate-2 register and then neither encoded nor
+explicitly rejected. Gate 3 resurfaced it at 5/5.
 
-**Next: verify themes G–L by reading** (pre-RHP rights issue; litigation multiple amounts +
-materiality; capital WIP/dividends/depreciation; creditors threshold; pending-deployment; OFS count as
-ceiling; insurer VNB/APE/PVNBP in INR billion). Several look caveat-representable. Then re-gate.
-A re-gate before that spends ~$78 to rediscover the same 28.
+**v0.8.0 must not be considered for freezing.** Fix the two errors, apply the 3-document rule to the
+remaining candidates, then re-gate with a corrected cap (~$100 from a measured $0.179/call).
 
 **Provider status (corrected 2026-11-30):** the earlier "in-flight budget was account-specific"
 finding was **based on a misreading and is withdrawn** — `limit: 250 / limit_remaining: 242` is a
@@ -81,7 +80,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; GATE RUN → FAIL (2026-11-29).** Re-parse 1,947 ok; segmentation 58,222 sections (28% fallback, 1 gate doc under-covered); tables 61,723; reuse measured; gate docs pinned. **Gate: 270 verdicts, 0 errors, $37.96 → 5 forced changes** (`docs/p3/GATE-verdict-2026-11-29.md`). Axis result 0/270 broken. **v0.5.0 not frozen; v0.6.0 then re-gate** |
-| P3 Schema | **v0.7.0**, 155 tests — pre-issue capital account (6 new models). Panel CALIBRATED. **Gate 1 FAIL** (5 forced → v0.6.0). **Re-gate FAIL: 28 candidates**, 16 in never-audited `capital_structure` (`docs/p3/GATE-verdict-2-2026-11-29.md`). **Axis 0/490 broken twice** — design holds, coverage does not. **Themes G–L unverified.** v1.0.0 not frozen. **Gold set still 0/100** |
+| P3 Schema | **v0.8.0** — but **contains one wrong field** (materiality basis) and one wrong shape (CWIP split). **Gate 3 VOID** (cap $85.04 at 475/490 + Pine Labs 2/5). 18 new candidates; 4 converge on the materiality error, verified across 5 docs (`docs/p3/GATE-verdict-3-void-2026-11-29.md`). **Dominant error class: single-document generalisation (3 instances).** Next: fix v0.8 errors + 3-doc rule + v0.9.0, then re-gate. **Gold set still 0/100** |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
