@@ -26,33 +26,47 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**🎯 D28 GATE → FAIL (5 forced changes). Schema v0.6.0 now written from them.**
-(`docs/p3/GATE-verdict-2026-11-29.md`, `docs/schema/v0.6/FINDINGS-v06.md`)
+**🎯 RE-GATE (v0.6.0) → FAIL: 28 candidates, 16 of them in `capital_structure` — a section never
+audited before.** (`docs/p3/GATE-verdict-2-2026-11-29.md`)
 
-Gate: **270 verdicts, 0 errors, $37.96, 23.5 min**. **Axis result 0/270 broken** — the strongest
-positive signal of the session: on 20 documents the panel never found v0.5.0 unable to preserve the
-printed unit, unable to separate project cost from proceeds, or forcing an invented rating.
+**490 verdicts, 0 errors, $78.45, 44.7 min** (20 docs × 5 sections × 5 models).
 
-**v0.6.0 (`docs/schema/v0.6/drhp.py`, 148 tests) absorbs the five verified forced changes:**
-1. **Green Shoe Option** — Sahara p59 "Loaned Shares shall not exceed **15% of the Issue size**" +
-   named agent/lender + 30-day window; p91 over-allotment joins gross proceeds. (v0.5 modelled only
-   the mirror-image `pre_ipo_placement_*`.)
-2. **`already_deployed` breakdown + funding** — Sahara p91: Rs.13,937.74 lacs land + Rs.69,838.57
-   lacs construction, "funded from the internal accruals".
-3. **Per-allottee pre-IPO placement** — TVS p85: three named CPPS allottees. **H4 was designed from
-   SAEL alone, which states only a ceiling — one document was not enough.**
-4. **Stated percentage ceilings are data** — Coffee Day 25%, Pine Labs **35% combined / 25% each**.
-   `GCP_WITHIN_REGULATORY_CAP` is a check, not a field, so the cap had nowhere to live and its
-   constant 25% is wrong for Pine Labs.
-5. **Promoter cost of acquisition** — TVS p83. `SellingShareholder.waca` existed; Promoter had none.
+**Axis result 0/490 broken — for the second gate running.** On 20 documents, 5 sections, 5 models,
+the panel never found the schema unable to preserve the printed unit, unable to separate project cost
+from proceeds, or forcing an invented rating. **The design holds; the coverage does not.**
 
-**One candidate REJECTED and recorded so it stays rejected:** Hathway p71 issue-expense
-apportionment — purely qualitative, no amounts, a `Caveat` carries it exactly. Unrecorded rejections
-get re-discovered and accepted by the next reviewer.
+| section | candidates | probed before? |
+|---|---|---|
+| **capital** | **16** | **no** |
+| legal | 7 | no |
+| objects | 3 | yes — 5 forced at gate 1 |
+| financials | 2 | yes |
+| risk | 0 | yes |
 
-**v1.0.0 is NOT frozen.** Re-gate on v0.6.0 needs a fresh pre-registration; two changes advised:
-probe more than 3 sections (~$14/section), and fix `nuziveedu-seeds` (1 of 3 sections → it cannot
-count as clean).
+**Adding coverage did not find more of the same — it found a different, larger hole.** Gate 1's five
+forced changes were all in `objects` (offer mechanics); gate 2's are overwhelmingly pre-issue capital
+structure. Candidates went 7 → 28, and the reason is coverage, not regression — but the honest read
+is that gate 1 only looked where the schema was strongest.
+
+Candidate themes (all **unverified** — verification by reading has NOT been done for these 28):
+**A** convertible preference shares / CCPS (4) · **B** lock-in and promoters' contribution (4) ·
+**C** offer allocation: employee reservation, QIB/NII/retail split (2) · **D** authorised capital
+history, share premium, shareholder count (3) · **E** ESOP option counts (1) · **F** pledges as
+counts + named pledgee (1) · **G** pre-RHP rights issue that does NOT reduce the Fresh Issue (1) ·
+**H** litigation: several amounts per case + materiality policy + wilful-defaulter declaration (3) ·
+**I** capital WIP, dividends-declared, depreciation (3) · **J** creditors/material-creditor threshold
+(1) · **K** pending-deployment instruments, OFS count as a ceiling (2) · **L** insurer VNB/APE/PVNBP
+in INR **billion** (1 — reopens the "insurer line items not modelled" decision).
+
+**§4.4 applied:** candidate #27 (HDFC Life, offer expenses borne by selling shareholders) is the
+**rejected** Hathway theme and is not re-accepted unless it states a company-borne amount.
+
+**Gate-1 correction:** the `nuziveedu-seeds` "segmentation limitation" was a **scoping bug** (2015
+filings use chapter keys, not `section:II`); fixed with `SECTION_FALLBACKS`, and it now yields 4 of 5
+sections.
+
+**Recommendation:** scope **v0.7.0** to themes A–F (15 of 28) as one coherent pass on the pre-issue
+capital account. Re-gating before that pass would cost ~$78 to rediscover the same 28.
 
 **Provider status (corrected 2026-11-30):** the earlier "in-flight budget was account-specific"
 finding was **based on a misreading and is withdrawn** — `limit: 250 / limit_remaining: 242` is a
@@ -71,7 +85,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; GATE RUN → FAIL (2026-11-29).** Re-parse 1,947 ok; segmentation 58,222 sections (28% fallback, 1 gate doc under-covered); tables 61,723; reuse measured; gate docs pinned. **Gate: 270 verdicts, 0 errors, $37.96 → 5 forced changes** (`docs/p3/GATE-verdict-2026-11-29.md`). Axis result 0/270 broken. **v0.5.0 not frozen; v0.6.0 then re-gate** |
-| P3 Schema | **v0.6.0** (`docs/schema/v0.6/drhp.py`), 148 tests — five changes forced by the D28 gate and verified by reading (`docs/schema/v0.6/FINDINGS-v06.md`). Panel CALIBRATED (C1 15/15, C2 12/15, C3 15/15). **Gate FAIL: 5 forced changes, axis result 0/270 broken** (`docs/p3/GATE-verdict-2026-11-29.md`). v1.0.0 not frozen; re-gate pending. Gold set still 0/100 |
+| P3 Schema | **v0.6.0**, 148 tests. Panel CALIBRATED (C1 15/15, C2 12/15, C3 15/15). **Gate 1 FAIL** (5 forced → v0.6.0). **Re-gate FAIL: 28 candidates, 16 in `capital_structure`** — a section never audited (`docs/p3/GATE-verdict-2-2026-11-29.md`). Axis result **0/490 broken twice** — design holds, coverage does not. v1.0.0 not frozen; v0.7.0 scope = capital-structure themes A–F. **Gold set still 0/100** |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
