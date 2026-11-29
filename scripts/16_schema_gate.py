@@ -83,6 +83,27 @@ PANEL: tuple[str, ...] = (
     "meta/muse-wonder",  # Meta,      AA 43.7
 )
 
+# --- Gate panel (CHANGED 2026-11-29, pre-registration v6) --------------------
+# The full 5-member panel is retained for CALIBRATION (D31 needs a 5-model quorum to certify the
+# judges) and for the record. The GATE runs on 3 members, for three measured reasons:
+#
+# 1. Recall saturates. On gate 3, gemini-4-neon appeared in 18/18 candidates, claude-fable-5.2 in
+#    17/18, muse-wonder in 16/18. A 3-member panel covers the same subjects.
+# 2. Cost. 98 probes x 5 = 490 calls ~= $100; x 3 = 294 calls ~= $60.
+# 3. Volume. gpt-6.2-astra emitted 48.8% of all gate-3 findings. Under the OLD text clustering that
+#    bought it only 10/18 candidates; under concept clustering its findings join properly, but it
+#    still multiplies verification work by ~2x for no extra coverage.
+#
+# DISCLOSED LIMITATION: the decision to drop openai/gpt-6.2-astra was taken on measurements made
+# with the text clusterer, which penalised its phrasing. Under concept clustering its value is
+# higher than that measurement showed. The drop is therefore provisional and should be re-checked
+# against a concept-clustered run before it is written into any release claim.
+GATE_PANEL: tuple[str, ...] = (
+    "anthropic/claude-fable-5.2",  # Anthropic — 25/28 and 17/18 candidate coverage
+    "google/gemini-4-neon",  # Google    — 26/28 and 18/18, lowest finding volume of the top three
+    "meta/muse-wonder",  # Meta      — 25/28 and 16/18
+)
+
 # --- Pre-registered thresholds (O23) ---------------------------------------
 # Verdicts per variant = 3 documents x 5 models = 15.
 DETECT_MIN = 12  # C1/C2/C3: >= 12/15 must flag the seeded defect
@@ -166,8 +187,124 @@ GATE_DOCS: tuple[tuple[str, bool], ...] = (
 # same (document, section). Convergence is necessary and NOT sufficient — verification by
 # reading is a separate, human step (see the gate pre-registration §4).
 GATE_CONVERGENCE = 4
-# Similarity (difflib ratio on normalised text) at which two findings are the same candidate.
-GATE_SIMILARITY = 0.55
+
+# --- Clustering measure (CHANGED 2026-11-29, pre-registration v6) -------------
+# Was: difflib ratio >= 0.55 on the finding text. That measures PHRASING, and it penalised the most
+# verbose model: gpt-6.2-astra produced 48.8% of gate-3 findings but joined only 10/18 candidates,
+# yet on inspection its verdicts named the same substances in its own words.
+# Now: Jaccard overlap of CONTENT TOKENS (>= 0.35), which compares what is being claimed rather than
+# how it is worded. Measured effect on the SAME gate-3 verdicts (scripts/19_recluster.py):
+#   text 0.55 -> 18 candidates | concept 0.40 -> 14 | concept 0.35 -> 31 | concept 0.30 -> 44
+# The measure moves the answer, so it is a protocol parameter and is pinned here.
+GATE_SIMILARITY = 0.35
+_CLUSTER_STOP = set(
+    [
+        "a",
+        "an",
+        "the",
+        "of",
+        "and",
+        "or",
+        "to",
+        "in",
+        "for",
+        "by",
+        "with",
+        "on",
+        "as",
+        "at",
+        "is",
+        "are",
+        "be",
+        "been",
+        "being",
+        "that",
+        "this",
+        "these",
+        "those",
+        "it",
+        "its",
+        "which",
+        "who",
+        "whom",
+        "whose",
+        "from",
+        "into",
+        "than",
+        "then",
+        "there",
+        "their",
+        "they",
+        "them",
+        "we",
+        "our",
+        "us",
+        "not",
+        "no",
+        "any",
+        "all",
+        "each",
+        "other",
+        "others",
+        "such",
+        "per",
+        "if",
+        "when",
+        "where",
+        "how",
+        "what",
+        "also",
+        "may",
+        "can",
+        "could",
+        "would",
+        "should",
+        "must",
+        "has",
+        "have",
+        "had",
+        "do",
+        "does",
+        "did",
+        "more",
+        "most",
+        "less",
+        "least",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "value",
+        "values",
+        "field",
+        "fields",
+        "schema",
+        "document",
+        "section",
+        "filing",
+        "company",
+    ]
+)
+
+
+def _cluster_tokens(text: str) -> set[str]:
+    import re as _re
+
+    words = _re.findall(r"[a-z][a-z0-9]+", (text or "").lower())
+    return {w for w in words if w not in _CLUSTER_STOP and len(w) > 3}
+
+
+def _jaccard(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
 
 CALIB_DOCS: dict[str, tuple[str, ...]] = {
     "risk": (
@@ -749,9 +886,9 @@ def gate(
             got.append(kind)
         coverage.append({"doc_id": doc, "unseen": unseen, "sections": got})
 
-    calls = len(plan) * len(PANEL)
+    calls = len(plan) * len(GATE_PANEL)
     console.print(
-        f"gate documents: {len(GATE_DOCS)} | probes: {len(plan)} | models: {len(PANEL)} | "
+        f"gate documents: {len(GATE_DOCS)} | probes: {len(plan)} | models: {len(GATE_PANEL)} | "
         f"calls: {calls}"
     )
     uncovered = [c for c in coverage if len(c["sections"]) < 2]
@@ -773,7 +910,7 @@ def gate(
     (outdir / "panel.json").write_text(
         json.dumps(
             {
-                "panel": list(PANEL),
+                "panel": list(GATE_PANEL),
                 "schema_version": SCHEMA_VERSION,
                 "gate_convergence": GATE_CONVERGENCE,
                 "gate_similarity": GATE_SIMILARITY,
@@ -859,18 +996,17 @@ def _gate_report(verdicts: list[Verdict], outdir: Path, dt: float, coverage: lis
         clusters: list[dict] = []
         for it in items:
             placed = False
+            tk = _cluster_tokens(it["text"])
             for c in clusters:
-                import difflib
-
-                if difflib.SequenceMatcher(None, _norm(it["text"]), _norm(c["text"])).ratio() >= (
-                    GATE_SIMILARITY
-                ):
+                if _jaccard(tk, c["tok"]) >= GATE_SIMILARITY:
                     c["models"].add(it["model"])
                     c["items"].append(it)
                     placed = True
                     break
             if not placed:
-                clusters.append({"text": it["text"], "models": {it["model"]}, "items": [it]})
+                clusters.append(
+                    {"text": it["text"], "models": {it["model"]}, "items": [it], "tok": tk}
+                )
         for c in clusters:
             if len(c["models"]) >= GATE_CONVERGENCE:
                 candidates.append(
@@ -926,7 +1062,7 @@ def _gate_report(verdicts: list[Verdict], outdir: Path, dt: float, coverage: lis
         json.dumps(
             {
                 "schema_version": SCHEMA_VERSION,
-                "panel": list(PANEL),
+                "panel": list(GATE_PANEL),
                 "candidates": candidates,
                 "axis_broken_cells": axis_cells,
                 "cost_usd": round(sum(v.cost for v in verdicts), 4),

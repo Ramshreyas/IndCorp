@@ -1,85 +1,140 @@
 # Status — read this first
 
-Last updated: **2026-11-29**, session 9 (closed). Next session starts at **Step 2a: verify the control findings**, not on the gate.
+Last updated: **2026-11-29**, session 9 (closed). Next session: **run gate 4** (pre-registration v6
+is frozen and ready).
 
-This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the
-*why* (decisions D1–D32), this file holds *where we are and what is next*.
+This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the *why*
+(D1–D32), this file holds *where we are and what is next*.
 
-**Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3–§4 → the findings notes.
-Reading only this file risks repeating settled decisions; reading only the roadmap risks
-redoing finished work.
+**Read order:** this file → `AGENTS.md` → `docs/p3/GATE-preregistration-v6-gate4-2026-11-29.md` →
+`docs/p3/FINDINGS-gate-measurement-2026-11-29.md` → the schema findings notes.
 
 ## How to use this file
 
 - **Top half is rewritten every session.** If it goes stale, the handover fails.
 - **Bottom half is append-only.** Never edit a past log entry — add a correction instead.
-- At the end of a session: rewrite "Where we are" / "Next actions", append a log entry,
-  and update `Last updated`.
 
 ---
 
 # Where we are
 
-**P0 done. P1 done (2,016 records / 1,947 in corpus, 11.6 GB, 2005–2025). P2 engineering
-complete; the exit gate is SELECTED AND FROZEN (20 pinned docs, 12/12 D28 constraints
-verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28): a blind
-5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
-gated on a calibration run.**
+**One line:** the schema is at **v0.9.0**, the judging panel is **calibrated**, three gates have run
+(**FAIL / FAIL / VOID**), and the gate's own **measurement rule was just found to be biased by
+phrasing**. Gold labels are still at **0 of 100** — that is the thing that has not moved.
 
-**🚦 SESSION STOPPING POINT. Schema at v0.9.0. Gate 3 was VOID. Gate must be re-run on v0.9.0.**
-(`docs/schema/v0.9/FINDINGS-v09.md`, `docs/p3/GATE-verdict-3-void-2026-11-29.md`)
+## The state of each piece
 
-**Gate 3 VOID on two grounds, both mine:** spend cap $85 exceeded at **$85.04** (475/490 calls — my
-estimate was $78, the third underestimate this session), and Pine Labs cut off at 2/5 sections. Its
-18 candidates are **leads, not gate output**.
-
-**v0.9.0 corrects a wrong field that I shipped in v0.8.0.** `litigation_materiality_threshold_pct_
-of_revenue` was built from **IRCON alone** (1% of revenue). Verified across five documents, **four use
-profit after tax**: Metropolis p515 (2% of consolidated PAT), SAEL p646, Tata p632, Tolins p413 (5% of
-average absolute PAT). The name asserted a false basis; writing 2 or 5 into it would mislabel the
-denominator — the information-destruction class the schema exists to prevent.
-
-**THE PROCESS FIX — the most important outcome of this session.** Three separate times a field was
-generalised from ONE document and a later document contradicted it: pre-IPO placement (SAEL → TVS),
-materiality basis (IRCON → 4 of 5), CWIP split (GMR prints combined). After the first I *wrote down*
-"one document is not enough" and then committed the next two — so it is now mechanical:
-
-> **No field from fewer than three documents. No field name may assert a basis the documents do not
-> share.**
-
-Applied for the first time, it cut 18 candidates to **3 encodings** (convertible debentures, segment
-revenue, lock-in days), **2 corrections** (materiality basis as data; combined CWIP), and **5 recorded
-non-encodings** (litigation `affects` multiplicity, holder-count split, pre-RHP rights issue,
-loan-level borrowings, RPT eliminated). Each encoding carries 3 verified page-and-quote instances;
-each non-encoding says what it would take.
-
-**v0.9.0 also corrects a false claim:** `FINDINGS-v08.md` said "all 28 candidates adjudicated" — it
-was not; gate-2 theme G (Tata pre-RHP rights issue) was neither encoded nor rejected, and gate 3
-resurfaced it at 5/5.
-
-**Next session starts here:** re-gate v0.9.0 with a corrected cap (~$100, from a measured $0.179/call)
-and Pine Labs' missing probes run first. 166 tests, all green. **Gold set still 0/100.**
-
-**Provider status (corrected 2026-11-30):** the earlier "in-flight budget was account-specific"
-finding was **based on a misreading and is withdrawn** — `limit: 250 / limit_remaining: 242` is a
-per-key **spend cap**, not a balance. `GET /api/v1/credits` shows that account bought **$10 ever**
-and has spent it (balance **−$0.11**). Raising the limit to $500 changed nothing. The **funded key**
-(`sk-or-v1-05f…`, usage $165.93, `limit: None`) is the one that works: 4/4 ladder rungs 200 OK,
-including opus at 30k tok / 8192 max (≈$0.284 hold), re-probed 2026-11-29.
-**It is currently in `.env` and the gate can run on it.** Full correction:
-`docs/p3/FINDINGS-gate-calibration-2026-11-28.md` §2.
-
-The corpus snapshot is real (final as of 2026-11-25); no model training has started and
-nothing is published.
-
-| Phase | State |
+| piece | state |
 |---|---|
-| P0 Planning | **done** — D1–D26 |
-| P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **engineering done; GATE RUN → FAIL (2026-11-29).** Re-parse 1,947 ok; segmentation 58,222 sections (28% fallback, 1 gate doc under-covered); tables 61,723; reuse measured; gate docs pinned. **Gate: 270 verdicts, 0 errors, $37.96 → 5 forced changes** (`docs/p3/GATE-verdict-2026-11-29.md`). Axis result 0/270 broken. **v0.5.0 not frozen; v0.6.0 then re-gate** |
-| P3 Schema | **v0.9.0**, 166 tests — first version under the **3-document rule**. Corrects v0.8.0's wrong materiality field (`basis` is data now) and the CWIP split; adds CCDs, segment revenue, lock-in days. **Gate 3 VOID** (cap + coverage), 18 leads, not scored (`docs/p3/GATE-verdict-3-void-2026-11-29.md`). **Gate must be re-run on v0.9.0** with ~$100 cap. **Gold set still 0/100** |
-| P3 Gold set / baselines | not started |
-| P4–P7 | not started |
+| Corpus (P1) | **done.** 2,016 records, 1,947 in corpus, 11.6 GB, 2005–2025, 69 excluded with reasons |
+| Parsing (P2) | **engineering done.** 1,947 docs, 58,222 sections, 61,723 tables, reuse measured |
+| Schema (P3) | **v0.9.0**, 166 tests. Not converged; not frozen |
+| Panel calibration (O23) | **CALIBRATED** — C1 15/15, C2 12/15, C3 15/15, directed questions |
+| D28 gate | **run 3×: FAIL (5 changes) → FAIL (28 candidates) → VOID (spend cap)** |
+| Gate measurement | **just fixed** — text similarity → concept Jaccard; see below |
+| Gold set (P3) | **0 of 100 documents. Untouched all session** |
+| Baselines (P3) | 0 of 4. Not started |
+| P4–P7 | 0% |
+
+## What the session produced
+
+**Schema: v0.5.0 → v0.9.0**, every change traceable to a page and a verbatim quote.
+
+| version | what | source |
+|---|---|---|
+| v0.5.0 | 6 gaps (sanction-vs-drawn debt, capex by head, monitoring agency, pre-IPO placement, per-period auditors, Other Matters) | calibration control arm |
+| v0.6.0 | 5 forced changes (Green Shoe, deployed-spend breakdown, per-allottee placement, stated % caps, promoter cost of acquisition) | gate 1 |
+| v0.7.0 | pre-issue capital account: preference classes, lock-in, authorised-capital history, ESOP, pledges, offer allocation | gate 2 themes A–F |
+| v0.8.0 | CWIP/depreciation, `SourceUnit.BILLION`, three litigation amounts, share-count qualifiers, materiality/creditor thresholds | gate 2 themes G–L |
+| **v0.9.0** | **corrects a wrong v0.8.0 field**; adds CCDs, segment revenue, lock-in days. **First version under the 3-document rule** | gate 3 + measurement fix |
+
+**Panel calibration: CLOSED.** Pre-registration v2 replaced free-text marker mining with **directed
+structured questions**. C3 went 5/15 → **15/15** in one step. The claim is explicitly limited to
+directed questions — unprompted detection is C1 15/15, C2 12/15, **C3 5/15**.
+
+## The three things a fresh session must know
+
+### 1. The dominant error class — single-document generalisation
+
+Three times a field was built from ONE document and a later document contradicted it:
+
+| field | built from | contradicted by |
+|---|---|---|
+| `pre_ipo_placement_*` | SAEL (a ceiling) | TVS names three tranched allottees |
+| `…_pct_of_revenue` | IRCON (1% of revenue) | **4 of 5 documents use PAT** → shipped wrong in v0.8.0 |
+| CWIP as two fields | split assumption | GMR prints one combined balance |
+
+After the first I *wrote the lesson down* and then committed the next two. It is now a mechanical
+rule:
+
+> **No field from fewer than three documents. No field name may assert a basis the documents do
+> not share.**
+
+Applied for the first time in v0.9.0, it cut 18 candidates to **3 encodings + 2 corrections + 5
+recorded non-encodings**.
+
+### 2. The gate's measurement rule was biased — fixed, with consequences
+
+The convergence filter used text similarity (`difflib ≥ 0.55`), which measures **phrasing**. Measured:
+`gpt-6.2-astra` emitted **48.8%** of all findings but joined only **10/18** candidates — and its
+verdicts *do* name the same substances (verified on 4 samples: keyword overlap 6–14 of the
+disclosure's keywords).
+
+Re-clustering the **same verdicts** with concept-token Jaccard:
+
+| measure | candidates |
+|---|---|
+| text 0.55 (shipped) | 18 |
+| concept 0.40 | 14 |
+| **concept 0.35 (adopted)** | **31** |
+| concept 0.30 | 44 |
+
+**A verdict that swings 14→44 on a free parameter is not yet a verdict.** Adopted 0.35; recorded that
+the count is a sensitivity, not a fact. Also: **219 clusters at 2–3 families were discarded unread**
+— that tier is now a reading obligation, not a discard pile.
+
+### 3. One rejection is contested — do not silently reverse it
+
+The **offer-expenses** item ("who bears Offer expenses") was **rejected** at gate 1 and carried
+forward. Under the corrected measure it is **5/5 across four documents**. The original reasoning
+(qualitative prose → `Caveat`) is still coherent, but a feature that recurs in every OFS-heavy offer
+and determines how net proceeds split looks structural.
+
+**Gate 4 runs without the §4.4 exclusion list** so the panel's raw view is recorded. **Adjudicate it
+explicitly next session, after reading the four documents** — do not flip it because a re-measure
+raised its score.
+
+## Next actions, in order
+
+1. **Run gate 4** — pre-registration v6 is frozen and ready.
+   `python scripts/16_schema_gate.py gate --workers 5 --max-usd 75`
+   3 models × 98 probes = **294 calls ≈ $60** (measured ~$0.20/call; the $75 cap exists because
+   gate 3 was **voided** by exceeding $85).
+   **Pine Labs' three probes must run first** this time — gate 3 left it at 2/5 sections.
+2. **Read the 2–3 family tier** before accepting any PASS. 219 clusters were discarded unread by the
+   old measure; several looked substantive (bridge-loan confirmations, E-IPO commission caps,
+   creditors counts).
+3. **Adjudicate offer-expenses** with the four documents in hand.
+4. **Re-check the 3-model panel decision** — it was justified on text-clustered coverage, which is the
+   biased measure. Provisional until gate 4 confirms.
+5. **Only then** consider freezing v1.0.0.
+6. **Start the gold set.** It has been 0/100 for the entire session; P4 cannot begin without it and
+   the roadmap already schedules a 5-document pilot (O4).
+
+## Traps already paid for — do not re-learn
+
+* **A spend limit is not a balance.** `limit`/`limit_remaining` is a per-key cap; `GET /api/v1/credits`
+  gives `total_credits − total_usage`. An account with `limit: 250, limit_remaining: 242` had
+  **−$0.11** of actual credit.
+* **Undershot cost estimates three times** ($8→$13, $78→$85, $68→$78), always because a bigger schema
+  grows the prompt. Estimate from a measured $/call, then add 20%.
+* **Smoke-test the token budget on the real prompt** before a 90-call launch. `max_tokens=5000`
+  voided a run at call 3; 16000 still failed until `reasoning.effort` was pinned — the models default
+  to *different* efforts (kimi `max`, fable `high`, others `medium`).
+* **A removal cannot be detected by name.** The model never sees the field it must report missing.
+  That is why calibration uses directed questions on both arms.
+* **`section:II` does not exist in pre-2016 filings** — they use chapter keys (`risk_factors`). The
+  `SECTION_FALLBACKS` fix turned a "segmentation limitation" into full coverage.
 
 ## What exists
 
@@ -246,6 +301,47 @@ scans cannot be recovered from the title and stay honestly in `no_text_layer`.
 ---
 
 # Session log (newest first)
+
+## Session 9 (cont.) — 2026-11-29 (gate 3 VOID, v0.9.0, and the clustering fix)
+
+**Goal:** keep pushing the schema toward convergence.
+
+**Done**
+- **Gate 3 on v0.8.0 → VOID.** 475/490 calls, $85.04, 0 errors. Void on two grounds, both mine: the
+  pre-registered $85 spend cap was exceeded (my estimate was $78), and the cut-off left Pine Labs at
+  2/5 sections. 18 candidates recorded as **leads, not gate output**.
+- **v0.9.0** (`docs/schema/v0.9/drhp.py`, 166 tests): corrected v0.8.0's wrong materiality field and
+  the CWIP split; added `ConvertibleDebentureClass`, `SegmentRevenue`, `LockIn.period_days`. **First
+  version built under the 3-document rule.**
+- **The 3-document rule**, adopted after three instances of single-document generalisation and
+  applied mechanically for the first time: 18 candidates → **3 encodings + 2 corrections + 5 recorded
+  non-encodings**.
+- **Found the gate's clustering rule was measuring phrasing** (`FINDINGS-gate-measurement-2026-11-29.md`).
+  `gpt-6.2-astra` emitted 48.8% of findings but joined 10/18 candidates; on 4 sampled absences its
+  verdict named the same substance (keyword overlap 6–14). Concept-token Jaccard re-clustering of the
+  *same* verdicts gives **18 → 31 candidates at ≥4/5** (44 at J≥0.30, 14 at J≥0.40).
+- **Pre-registration v6 frozen** for gate 4: 3-model panel (294 calls, ~$60), concept clustering at
+  J≥0.35, no §4.4 exclusion list, Pine Labs first, $75 cap.
+
+**Got wrong / flagged**
+1. **Undershot the run cost a third time** ($78 → $85.04), same direction as before: a bigger schema
+   grows the prompt. Voided a run by capping spend below the true cost.
+2. **Shipped a wrong field in v0.8.0** — `litigation_materiality_threshold_pct_of_revenue`, built from
+   IRCON alone, with the basis in the name. 4 of 5 documents use PAT. Fixed in v0.9.0 by making
+   `basis` data.
+3. **Claimed "all 28 candidates adjudicated" in `FINDINGS-v08.md`** — false; gate-2 theme G (Tata
+   pre-RHP rights issue) was neither encoded nor rejected.
+4. **Justified the 3-model panel on the text-clustered coverage figures** — the exact measure shown
+   one step later to be biased against the model being dropped. Flagged in v6 as provisional.
+5. **Held out loan-level borrowing detail** saying "the data is in tables". The concept re-cluster
+   surfaces it at 4/5 with a named lender, in prose. The hold-out reason (unverified at 3 docs) was
+   honest; the added conclusion was not.
+6. **Discarded 219 clusters at 2–3 families unread.** Under the corrected measure several are
+   substantive. That tier is now a reading obligation.
+
+**Open / next**
+- Run gate 4 (pre-registration v6). Read the 2–3 family tier. Adjudicate offer-expenses explicitly.
+  Re-check the 3-model panel. Then consider freezing v1.0.0. **Start the gold set.**
 
 ## Session 9 — 2026-11-29 (v0.4.0; provider unblocked; panel re-selected; calibration run 2c)
 
