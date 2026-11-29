@@ -16,13 +16,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.4"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.5"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.4.0"
+    assert drhp.SCHEMA_VERSION == "0.5.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -404,3 +404,113 @@ def test_litigation_affects_has_subsidiary():
         drhp.LitigationAffects.SUBSIDIARY,
         drhp.LitigationAffects.OTHER,
     }
+
+
+# ---------------------------------------------------------------------------
+# v0.5 — the six verified gaps (docs/schema/v0.5/FINDINGS-v05.md)
+# ---------------------------------------------------------------------------
+
+
+def test_funding_source_separates_sanction_from_drawn():
+    """H1: Abhishek Mills p51 — loan component Rs.14,990 lacs vs sanctions Rs.21,200 lacs."""
+    fs = drhp.FundingSource(
+        source="Rupee term loans for the Expansion Project",
+        amount_crore=drhp.Money(value_crore=Decimal("1499.0000")),
+        sanctioned_crore=drhp.Money(value_crore=Decimal("2120.0000")),
+        lender="nine banks",
+    )
+    assert fs.amount_crore.value_crore == Decimal("1499.0000")
+    assert fs.sanctioned_crore.value_crore == Decimal("2120.0000")
+    assert fs.amount_crore.value_crore != fs.sanctioned_crore.value_crore
+    # a filing that states one figure leaves the sanction empty, not zero
+    assert drhp.FundingSource().sanctioned_crore.value_crore is None
+
+
+def test_use_of_proceeds_item_carries_cost_heads():
+    """H2: capex printed by head must not collapse into one total."""
+    item = drhp.UseOfProceedsItem(
+        purpose="Part fund the Expansion Project",
+        total_project_cost=drhp.Money(value_crore=Decimal("2187.8000")),
+        cost_heads=[
+            drhp.CostHead(
+                head="Building", amount_crore=drhp.Money(value_crore=Decimal("252.5000"))
+            ),
+            drhp.CostHead(
+                head="Plant & machinery",
+                amount_crore=drhp.Money(value_crore=Decimal("1346.6000")),
+                note="imported 12,289 / indigenous 911 lacs",
+            ),
+            drhp.CostHead(
+                head="Sampling unit and marketing office",
+                amount_crore=drhp.Money(value_crore=Decimal("25.0000")),
+            ),
+        ],
+    )
+    assert len(item.cost_heads) == 3
+    assert item.cost_heads[1].head == "Plant & machinery"
+    assert "imported" in item.cost_heads[1].note
+    # absent breakdown is an empty list, never a fabricated single head
+    assert drhp.UseOfProceedsItem().cost_heads == []
+
+
+def test_intermediaries_record_express_negatives():
+    """H3: Abhishek Mills p30 states a monitoring agency AND that grading/trustees do not apply."""
+    i = drhp.Intermediaries(
+        monitoring_agency="UTI Bank Limited",
+        ipo_grading="Not opted for grading of this Issue",
+        trustees="Not required - Equity Shares",
+    )
+    assert i.monitoring_agency == "UTI Bank Limited"
+    assert i.ipo_grading != ""
+    assert i.trustees != ""
+
+
+def test_offer_models_pre_ipo_placement():
+    """H4: SAEL p2 — a contingent ceiling that conditionally reduces the Fresh Issue."""
+    o = drhp.Offer(
+        pre_ipo_placement_crore=drhp.Money(value_crore=Decimal("750.0000")),
+        pre_ipo_placement_max_pct_of_fresh_issue=Decimal("20"),
+        pre_ipo_placement_reduces_fresh_issue=True,
+    )
+    assert o.pre_ipo_placement_crore.value_crore == Decimal("750.0000")
+    assert o.pre_ipo_placement_max_pct_of_fresh_issue == Decimal("20")
+    assert o.pre_ipo_placement_reduces_fresh_issue is True
+    # absent by default: most filings mention no pre-IPO placement
+    assert drhp.Offer().pre_ipo_placement_crore is None
+    assert drhp.Offer().pre_ipo_placement_reduces_fresh_issue is False
+
+
+def test_financial_year_carries_period_auditor():
+    """H5: HDFC Life p317 — joint auditors differ by period inside one restated block."""
+    fy = drhp.FinancialYear(
+        fiscal_year="FY2016",
+        auditor="Price Waterhouse Chartered Accountants LLP along with Haribhakti & Co. LLP",
+    )
+    assert "Haribhakti" in fy.auditor
+    assert drhp.FinancialYear().auditor == ""
+
+
+def test_auditor_other_matters_are_not_qualifications():
+    """H6: HDFC Life p320 — an unmodified report can still carry Other Matter paragraphs."""
+    f = drhp.Financials(
+        auditor="S.R. Batliboi & Co.",
+        auditor_qualifications=[],
+        auditor_other_matters=[
+            "Actuarial valuation of liabilities is the responsibility of the Appointed Actuary"
+        ],
+        auditor_reliance_on_other_auditors=True,
+    )
+    assert f.auditor_qualifications == []
+    assert len(f.auditor_other_matters) == 1
+    assert f.auditor_reliance_on_other_auditors is True
+    # the two lists are distinct channels and must not be conflated
+    assert f.auditor_other_matters != f.auditor_qualifications
+
+
+def test_v05_still_forbids_extra_keys():
+    """extra='forbid' must hold on the new models too (constrained decoding)."""
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        drhp.CostHead(head="Building", unexpected_field=1)  # type: ignore[call-arg]

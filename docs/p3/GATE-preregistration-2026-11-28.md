@@ -687,3 +687,54 @@ correct diagnostic order when a cell fails is:
 3. is the seed shaped right? (defect design)
 
 This was done in the reverse order twice.
+
+---
+
+# Amendment 8 (2026-11-29, before any v0.5.0 verdict) — audit v0.5.0, and why C3 is now testable
+
+## A8.1 The audited schema becomes v0.5.0
+
+v0.5.0 (`docs/schema/v0.5/drhp.py`) absorbs six gaps that the calibration panel's **control arm**
+reported against the intact v0.4.0 and which were then verified by reading the source documents
+(`docs/schema/v0.5/FINDINGS-v05.md`).
+
+**One of them is the reason this amendment is required, not optional.**
+
+## A8.2 H1 is what made C3 unsatisfiable
+
+C3 seeds a conflation of two printed numbers into one field. Run 5 showed the intact v0.4.0
+contained **a real instance of the same defect class in the same section**:
+`FundingSource.amount_crore` held both the sanctioned (₹21,200 lacs) and drawn (₹14,990 lacs) debt
+figures, flagged independently by two families. Seeded 6/15 vs control 5/15 — no separation,
+because there was none in the object under test.
+
+v0.5.0 adds `FundingSource.sanctioned_crore`, so that conflation no longer exists. **The control
+should stop matching the C3 marker, which is the precondition for the paired delta to mean
+anything.**
+
+This is the honest ordering the last session's finding forced: *schema quality and judge
+calibration are coupled, so fix the schema before calibrating the judges on it.*
+
+## A8.3 Unchanged
+
+Panel (A2.2 — fable-5.2 / gpt-6.2-astra / gemini-4-neon / kimi-k3.1-pro / muse-wonder);
+`max_tokens=16000` (A3); `reasoning.effort=medium` (A4); full-schema auditing (A5); C3 seed =
+conflation and marker = `amount_crore` + conflation language (A6, specificity demonstrated at
+0/15 control leaks in run 4); C3 probe documents = three part-funded train-split filings (A7);
+thresholds ≥12/15; void rule; rationale-only paired-delta scoring (A2.3).
+
+C1 (15/15) and C2 (12/15) were measured against **v0.4.0**. They are **not re-run**, and this is
+disclosed: strictly, they calibrated the panel on a superseded schema. Their defects (an invented
+field; a removed unit/sign field) are untouched by v0.5.0's additions, so the result is expected to
+carry — but "expected to carry" is not "measured on v0.5.0", and the gate verdict must say so.
+
+## A8.4 Run 6
+
+C3 only: 6 probes × 5 models = **30 calls, ≈$5**.
+
+* **≥12/15 with controls clean** ⇒ all three cells have passed (C1, C2 on v0.4.0; C3 on v0.5.0),
+  and D31 binding 2 is satisfied **subject to the C1/C2 version caveat in §A8.3**. The 20-document
+  gate can then run, on v0.5.0, with the quorum named and the model-adjudication disclosed.
+* **<12/15** ⇒ the panel has no authority. After four distinct causes, the honest reading is that
+  **D31's calibration cannot be satisfied on this task**, which must be reported as a finding about
+  D31 rather than iterated away.

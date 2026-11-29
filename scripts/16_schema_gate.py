@@ -55,7 +55,12 @@ app = typer.Typer(add_completion=False, help=__doc__, no_args_is_help=True)
 console = Console()
 
 OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
-SCHEMA_VERSION = "0.4.0"
+SCHEMA_VERSION = "0.5.0"
+# ^ AMENDED 2026-11-29 (Amendment 8). v0.5.0 fixes H1 — FundingSource conflating sanctioned vs
+# drawn debt — which was the defect that made C3 unsatisfiable: the panel found it on the INTACT
+# schema, in the same section C3 was seeded in, so no paired delta could separate them. With H1
+# fixed the control should stop matching and C3 becomes measurable
+# (docs/schema/v0.5/FINDINGS-v05.md, docs/p3/FINDINGS-c3-unsatisfiable-2026-11-29.md).
 GATE_DIR = Path("data/gate")
 VARIANT_DIR = GATE_DIR / "schema_variants"
 RUNS_DIR = Path("runs")
