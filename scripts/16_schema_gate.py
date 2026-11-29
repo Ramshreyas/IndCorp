@@ -148,7 +148,13 @@ SECTIONS = {"risk": "section:II", "financials": "section:V", "objects": "objects
 FALLBACK_SECTIONS = {"financials": ("summ_financials",)}
 
 MAX_SECTION_CHARS = 25_000  # ~6k tokens; see the in-flight budget note below
-MAX_OUTPUT_TOKENS = 5000  # reasoning + JSON; see the in-flight budget note
+MAX_OUTPUT_TOKENS = 16_000
+# ^ AMENDED 2026-11-29 (pre-registration Amendment 3). Was 5000, which TRUNCATED reasoning:
+# the real task needs 5-8k reasoning tokens before the first content character, so
+# gemini-4-neon and kimi-k3.1-pro returned EMPTY content at finish=length and voided C1/C2.
+# Measured on the true prompt: gemini 5048-6127 reasoning tokens, kimi 7715. 16000 gives
+# headroom. A larger max_tokens raises only the per-request HOLD, not the charge (measured
+# accepted at a ~$0.69 hold). No threshold and no scoring rule changes with this.
 
 # --- In-flight budget (measured 2026-11-28) --------------------------------
 # OpenRouter reserves `prompt_tokens*in_price + max_tokens*out_price` per request and

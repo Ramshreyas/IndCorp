@@ -308,3 +308,83 @@ named in any release.
 
 One consequence of A2.2 that must appear in the disclosure: **D32's "open-weight caps panel
 strength" limitation does not apply to this gate.** The quorum is frontier-class.
+
+---
+
+# Amendment 3 (2026-11-29, run 2a abandoned at 27/90) — output headroom
+
+## A3.1 What happened
+
+Run 2 was launched under Amendment 2 at `max_tokens=5000` (frozen in A1.2/A2.4). It was
+**stopped at 27 of 90 calls** once it was provably unable to pass. The cause is a probe
+configuration error, not a panel finding:
+
+`gemini-4-neon` and `kimi-k3.1-pro` are reasoning models that spend their entire completion
+budget thinking and emit **no content at all**. They returned `finish_reason=length` with
+`completion_tokens=5000` and an empty `content` string (calls 3, 18, 23, 24). Under §5 an
+empty response is an *error*, excluded from both numerator and denominator — and **C1 was
+already below 15** at call 3, which voids that cell and therefore the run.
+
+The harness retried each such call 6 times (once per `response_format` toggle). Every retry
+burned another ~4.5 minutes and the full 5000 tokens, and every retry failed identically,
+because the model was never going to fit in 5000. `gemini-4-neon` calls took 220–275 s each.
+
+**Why it was stopped rather than allowed to finish:** the void was already determined at call
+3, so the remaining ~63 calls would have cost roughly $5 and over an hour to produce a result
+that could not be scored. The log is preserved at `runs/2026-11-29-calibration/run.log`.
+
+## A3.2 The measurement
+
+Tested against the **true** prompt the run builds (frozen system prompt + scoped C1 schema +
+the full 25,040-char HDFC Life risk section), not a shortened stand-in:
+
+| model | max_tokens | finish | out tok | reasoning tok | content | JSON ok |
+|---|---|---|---|---|---|---|
+| gemini-4-neon | 5,000 | **length** | 5,000 | — | **empty** | no |
+| gemini-4-neon | 8,000 | stop | 6,285 | 6,127 | 618 | yes |
+| gemini-4-neon | 16,000 | stop | 5,184 | 5,048 | 635 | yes |
+| kimi-k3.1-pro | 8,000 | stop | **7,846** | 7,715 | 622 | yes |
+| claude-fable-5.2 | 16,000 | stop | 1,763 | — | — | yes |
+| gpt-6.2-astra | 16,000 | stop | 518 | — | — | yes |
+| muse-wonder | 16,000 | stop | 2,608 | — | — | yes |
+
+**The probe was asking for more thinking than it allowed.** 8,000 is still too tight — kimi
+consumed 7,846 of it.
+
+## A3.3 The change
+
+`MAX_OUTPUT_TOKENS`: **5000 → 16000.**
+
+That is the entire amendment. Nothing else in the protocol moves:
+
+* thresholds unchanged (C1/C2/C3 ≥ 12/15; void rule unchanged);
+* markers unchanged (§A2.3 vocabulary stands as written);
+* documents, sections, prompt, panel, section cap all unchanged;
+* scoring rule unchanged.
+
+**Justification.** A probe that prevents a model from answering measures latency, not
+judgement. This is a defect in the *instrument*, and correcting it before the run is the
+opposite of adjusting a criterion to a result: no verdict from run 2a is kept, no threshold
+moves, and the correction is derived from token accounting rather than from any score.
+
+**Cost consequence, disclosed.** Larger completions raise cost materially — output tokens
+become the dominant term (fable-5.2 at $40/M output ≈ $0.12–0.15 per call alone). Estimated
+run cost rises from ~$4.7 (Amendment 2 estimate) to **~$8–12** for 90 calls. Wall-clock also
+rises; ~45–70 minutes at 5 workers.
+
+## A3.4 What may and may not be said about run 2a
+
+* **Not scorable.** It never reached `_report`; no `verdicts.jsonl` exists; nothing is
+  claimed from it.
+* **One observation is recorded and explicitly not used as evidence:** across the 22 calls
+  that did complete, every verdict on C1 flagged an unsupported field. That is *consistent*
+  with the invented `severity` field being detected, but the arm was truncated, the panel was
+  incomplete per cell, and the observation played no part in any change made here. It must
+  not be cited as a calibration result.
+* **No threshold was tuned to it.** The 12/15 bar stands, including the known risk that C3
+  lands at 11/15 (A2.3) and fails legitimately.
+
+## A3.5 Run 2b
+
+Re-run from scratch under the same Amendment 2 design with `MAX_OUTPUT_TOKENS=16000`.
+All 90 calls are new; none are reused from run 2a.
