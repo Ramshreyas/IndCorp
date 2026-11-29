@@ -26,23 +26,27 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**Calibration run 3 RAN on the full schema: C1 ✅ 15/15, C2 ✅ 12/15, C3 ❌ 1/15 ⇒ PANEL FAILED.**
-90/90 verdicts, 0 errors, **$13.18, 9.1 min** (`docs/p3/FINDINGS-gate-calibration-3-2026-11-29.md`).
+**Calibration status: C1 ✅ 15/15, C2 ✅ 12/15, C3 ❌ — and C3 is now known to be an
+INAPPLICABLE TEST, not a panel failure.** 90/90 run 3 (full schema), 0 errors, $13.18; run 4
+(C3 conflation only) 30/30, 0 errors, $4.48.
 
-**Amendment 5's probe fix worked: C2 went 0/15 → 12/15** — run 2c's C2 failure was entirely a
-probe artefact, and the panel now demonstrably detects *both* an invented field (C1, 15/15, 0
-control leaks) and a removed field (C2, 12/15) against paired controls.
+C3 has now failed for three distinct causes, each real, and the third is decisive: **the W2 defect
+cannot manifest on any document §4 permits.** All three objects documents are *fully
+proceeds-funded* (verbatim, `FINDINGS-c3-not-manifestable-2026-11-29.md` §2), so project cost and
+proceeds allocated are the same number and a one-field schema is not visibly wrong. The only
+in-corpus document that manifests it (JSW Cement `2024-08-21`, p142) sits in the **test split**
+and is forbidden by rule 3. A train-split substitute was verified: **Abhishek Mills 2006 p39**
+("To part fund the Expansion Project … funded through rupee term loans … and the proceeds of the
+Issue").
 
-**C3's failure is a defect-design flaw, not a panel limit.** Measured: the generic marker
-matches 15/15 seeded *and* 11/15 controls; the field name alone matches 2/15 seeded but 6/15
-controls. **A removed field cannot be detected by name because the model never sees the name.**
-C1 works because an *addition* is nameable. Fix: re-seed C3 as a **conflation** (single
-`amount_crore` replacing `total_project_cost` + `amount_from_proceeds`) so the marker names a
-field that exists. That is also closer to the defect the pre-registration originally named.
+**Proposed Amendment 7 (needs sign-off): add Abhishek Mills as the C3 probe document.** This
+amends §4's "documents from the 16", touches neither the unseen 4 nor the test split. Then run 5,
+C3 only (~$5).
 
-**The withdrawn claim stays withdrawn.** Control findings fell only 197 → 172 (−13%); my
-single-section A/B (−40%) overstated the aggregate. The schema still draws ~4.8–5.7 findings
-per control verdict and **none of them is verified.**
+**Process error to inherit:** §4 says "a defect is only a fair test where it can manifest". I
+applied it once and then, when C3 failed, redesigned the vocabulary (A2) and the seed (A6)
+without ever asking whether the defect could manifest in those documents. Two amendments and two
+runs went into an inapplicable test.
 
 **Provider blocker DISSOLVED (2026-11-29).** The in-flight budget was **account-specific, not
 platform-wide**: the run-1 key (new account, ~$10 lifetime spend, one day of history) hit a
@@ -87,7 +91,7 @@ nothing is published.
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
 | P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
-| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → v0.3.0 → **v0.4.0**, 31 schema tests. **Run 3 (full schema, Amendments 2–5): C1 15/15 ✅, C2 12/15 ✅, C3 1/15 ❌ ⇒ panel failed.** C3 is a defect-design flaw (removals are unnameable), not a panel limit — re-seed as a conflation. 172 unverified control findings remain. Next: Amendment 6 (C3 conflation) + run 4 (`docs/p3/FINDINGS-gate-calibration-3-2026-11-29.md`) |
+| P3 Schema | v0.0.0 → v0.1.0 → v0.2.0 → v0.3.0 → **v0.4.0**, 31 schema tests. **C1 ✅ 15/15, C2 ✅ 12/15** (run 3, full schema, final protocol). **C3 ❌ but INAPPLICABLE** — all three permitted objects docs are fully proceeds-funded; the W2 defect has nothing to manifest against, and the one doc that has it is test-split. Proposed Amendment 7: probe C3 on Abhishek Mills 2006 (`docs/p3/FINDINGS-c3-not-manifestable-2026-11-29.md`) |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
