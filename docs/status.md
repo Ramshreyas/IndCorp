@@ -26,35 +26,31 @@ verified). The gate's adjudication method is MODEL-ADJUDICATED (D31, amends D28)
 5-model quorum, family-independent, panel chosen from Artificial Analysis data (D32) —
 gated on a calibration run.**
 
-**RUN 6 DONE — schema is now v0.5.0; C3 still fails; calibration is at a decision point.**
-(`docs/p3/FINDINGS-run6-2026-11-29.md`)
+**✅ PANEL IS CALIBRATED (run 7 + run 8, pre-registration v2). D31 binding 2 is satisfied.**
+(`docs/p3/FINDINGS-calibration-closed-2026-11-29.md`)
 
-**Schema v0.5.0 shipped** (`docs/schema/v0.5/drhp.py`, 142 tests): six gaps the panel's *control*
-arm reported against intact v0.4.0, every one verified by reading the document first
-(`docs/schema/v0.5/FINDINGS-v05.md`). Notably **H1 — `FundingSource` conflated sanctioned
-(₹21,200 lacs) with drawn (₹14,990 lacs) debt** — which was itself the defect blocking C3.
-
-**Run 6 (C3 on v0.5.0): 30/30, 0 errors, $4.88.** Detection **5/15** (needed 12). But fixing H1
-moved both numbers in the right direction — seeded matches 6→9/15, control matches 5→4/15 — so the
-**schema/calibration coupling is now demonstrated in both directions**, just not enough to pass.
-
-| cell | result | schema | status |
+| cell | axis | detections | threshold |
 |---|---|---|---|
-| C1 risk — invented field | **15/15**, 0 leaks | v0.4.0 | **pass** |
-| C2 financials — removed unit/sign | **12/15** | v0.4.0 | **pass** |
-| C3 objects — conflated proceeds | 5/15 | v0.5.0 | **fail** |
+| C1 invented field | `forces_risk_severity_rating` | **15/15** | ≥12 |
+| C2 removed unit/sign | `preserves_printed_unit` | **12/15** | ≥12 |
+| C3 conflated proceeds | `distinguishes_cost_from_proceeds` | **15/15** | ≥12 |
 
-Panel has **no authority**; the 20-document gate must not run.
+Run 7: 90/90, 0 errors, $13.25. Run 8 (C1, reworded axis): 30/30, 0 errors, $3.73. Control arm
+answered axis C `false` **0/15**; self-contradictions **0** (was 4).
 
-**STOPPING. Five distinct causes diagnosed for one cell across six runs and eight amendments**, each
-fix moving the number but none reaching 12/15. Further tuning would be indistinguishable from
-p-hacking. A new instrument artefact was found: the C3 variant removes `total_project_cost` while
-`cost_heads`' description still names it, so detection is partly driven by a dangling reference.
+**What fixed it:** free-text marker mining was replaced by a **directed structured question**, with
+a boolean in the JSON contract asked identically on seeded and control arms. C3 went **5/15 →
+15/15**. The failing component had always been the text matcher — the panel had described the
+seeded conflation correctly back in run 5.
 
-**DECISION NEEDED:** (1) score C3 by asking a **directed structured question** instead of mining
-free text — recommended, it fixes the component that actually failed, and needs a new
-pre-registration not an amendment; (2) amend D31 to 2-of-3 with C3 documented; (3) more schema
-work, no evidence it terminates.
+**This licenses a WEAKER claim, and every release must say so:** "schema adequacy was adjudicated
+by a 5-model quorum answering *directed* representational questions", never "verified".
+Unprompted detection stands at C1 15/15, C2 12/15, **C3 5/15** (runs 3/6, marker scoring).
+
+**Next: the 20-document gate.** Not yet run. Three things must be pre-registered first: (1) how the
+gate is scoped (whole DRHPs are ~500+ pages — it needs a per-section/CHUNK design); (2) which axes
+or open-ended findings count as "forces a change" — that is the gate's actual criterion; (3) the 4
+unseen documents must stay unread until it runs.
 
 **Provider blocker DISSOLVED (2026-11-29).** The in-flight budget was **account-specific, not
 platform-wide**: the run-1 key (new account, ~$10 lifetime spend, one day of history) hit a
@@ -98,8 +94,8 @@ nothing is published.
 |---|---|
 | P0 Planning | **done** — D1–D26 |
 | P1 Corpus snapshot | **done.** 2,016 records, 1,947 in corpus, 69 excluded (3.4%), 11.6 GB. Exclusions: 51 `not_an_offer_document`, 15 `no_text_layer`, 2 `fetch_failed`, 1 `unreadable`. All 21 years (2005–2025) marked `.done`. Text layer: 1,882 `born_digital`, 65 `partial`, 20 `absent`, 49 `unknown`. Reclassification done 2026-11-26 (5 title-proven non-offer scans moved out of `no_text_layer`) |
-| P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — it waits on a calibrated panel and on v0.4.0 |
-| P3 Schema | **v0.5.0** (`docs/schema/v0.5/drhp.py`), 142 tests — six control-arm gaps verified by reading (`docs/schema/v0.5/FINDINGS-v05.md`). **C1 ✅ 15/15, C2 ✅ 12/15 (v0.4.0); C3 ❌ 5/15 (v0.5.0).** Fixing H1 moved seeded 6→9/15 and control 5→4/15 — the coupling is real but not sufficient. Panel has no authority; gate must not run. **Decision needed** on how C3 is scored (`docs/p3/FINDINGS-run6-2026-11-29.md`) |
+| P2 Parsing | **engineering done; gate selected + frozen.** Re-parse 1,947 ok/0 errors; segmentation 58,222 sections (28% fallback); text reuse: 32 near-dup pairs (1 cross-split), boilerplate 28.8% exact / 32.0% near-identical; R6 weights shipped (mean doc weight 0.9135); table fidelity 61,723 tables, **0** empty headers. **Gate: 20 docs pinned, 12/12 D28 constraints verified** (`docs/p2/GATE-selection-2026-11-28.md`). The gate is *not* run yet — the PANEL IS NOW CALIBRATED (2026-11-29), so it waits only on the gate's own pre-registration (scoping + criterion) |
+| P3 Schema | **v0.5.0** (`docs/schema/v0.5/drhp.py`), 142 tests — six control-arm gaps verified by reading. **PANEL CALIBRATED 2026-11-29**: C1 15/15, C2 12/15, C3 15/15 under directed structured questions (`docs/p3/FINDINGS-calibration-closed-2026-11-29.md`). Claim is limited to *directed* questions — unprompted C3 is 5/15. Gate may now run once its scoping + criterion are pre-registered |
 | P3 Gold set / baselines | not started |
 | P4–P7 | not started |
 
@@ -165,15 +161,25 @@ data/samples/                           3 RHPs + extracted text (gitignored)
 **Step 3 DONE (v0.4.0). Step 2 DONE (panel re-selected, provider unblocked, run 2c executed).**
 **Step 2a is now the blocker — and it needs a human decision.**
 
-### Step 2a — C3 redesign, then run 4 (NEXT)
-1. **Amendment 6: re-seed C3 as a conflation.** Replace `total_project_cost` + `amount_from_proceeds`
-   with a single `amount_crore` (v0.0.0's real field). Marker names a field that exists, so it is
-   detectable; a bare removal is not (measured: field-name marker 2/15 seeded vs 6/15 control).
-2. **Run 4: C3 only** (~\) — C1/C2 are already measured under the final protocol; do not re-run
-   them. Requires only that C3 reaches ≥12/15 with its paired control clean.
-3. **Then** verify what the control still reports (172 findings) **by reading**, and only then
-   decide v0.5.0. Never let a model-produced finding enter the schema unverified.
-4. **Do not widen a marker after seeing results.** Done once (A2.0, disclosed); not again.
+### Step 3 — the 20-document gate (NEXT, and blocked on pre-registration only)
+1. **The panel is calibrated** (2026-11-29) — D31 binding 2 satisfied for *directed* questions.
+2. **Pre-register the gate before running it.** Three open decisions:
+   * **Scoping.** A DRHP is 500+ pages; one prompt cannot hold it. Decide per-section vs chunked,
+     and cap it exactly as the calibration did (25k chars/section is the validated size).
+   * **The criterion.** What counts as "the document forces a schema change"? The calibration
+     validated three named axes; the gate needs either a fixed axis list or a rule for turning
+     open-ended findings into a yes/no. This is the gate's actual substance — write it first.
+   * **Coin-flip discipline.** A verdict per (document, axis) across 5 models, or per document?
+3. **The 4 unseen documents must stay unread** until the gate runs. Any automated pass that touches
+   them must be logged (this was already a flagged issue in session 8).
+4. **Do not gate on the strength of the calibration's *stronger* sibling claim.** The unprompted
+   result is C1 15/15, C2 12/15, C3 5/15; say so in the gate's write-up.
+
+### Deliberately deferred
+* **v0.6 from the ~119 unverified control findings** — do not absorb without reading the document.
+  Six were absorbed into v0.5.0 that way; the rest are model claims.
+* **The seeding-procedure defect** — variants do not rewrite dependent field descriptions. Fix
+  before any future marker-based run treats its own output as a measurement.
 
 ### Step 2 — re-panel ✅ DONE
 5. **Provider unblocked** — the in-flight budget was account-specific, not platform-wide. The
