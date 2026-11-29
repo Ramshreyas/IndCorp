@@ -55,7 +55,7 @@ app = typer.Typer(add_completion=False, help=__doc__, no_args_is_help=True)
 console = Console()
 
 OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
-SCHEMA_VERSION = "0.7.0"
+SCHEMA_VERSION = "0.8.0"
 # ^ AMENDED 2026-11-29 (Amendment 8). v0.5.0 fixes H1 — FundingSource conflating sanctioned vs
 # drawn debt — which was the defect that made C3 unsatisfiable: the panel found it on the INTACT
 # schema, in the same section C3 was seeded in, so no paired delta could separate them. With H1

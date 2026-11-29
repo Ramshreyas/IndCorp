@@ -17,13 +17,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.7"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.8"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.7.0"
+    assert drhp.SCHEMA_VERSION == "0.8.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -253,6 +253,7 @@ def test_source_unit_is_currency_agnostic_scale():
         drhp.SourceUnit.LAKH,
         drhp.SourceUnit.MILLION,
         drhp.SourceUnit.CRORE,
+        drhp.SourceUnit.BILLION,  # added in v0.8 (H19): HDFC Life prints PVNBP in INR billion
         drhp.SourceUnit.UNKNOWN,
     }
     # the INR-specific members from v0.3 must not survive
@@ -726,3 +727,89 @@ def test_offer_allocation_is_a_list_not_fixed_fields():
     assert {a.category for a in o.allocations} == {"qib", "nii", "retail"}
     # no reservation is None, not 0 — absent != zero
     assert drhp.Offer().employee_reservation_shares is None
+
+
+# ---------------------------------------------------------------------------
+# v0.8 — re-gate themes G-L (docs/schema/v0.8/FINDINGS-v08.md)
+# ---------------------------------------------------------------------------
+
+
+def test_billion_is_a_printed_unit():
+    """H19: HDFC Life p574 — 'INR 162 billion'. Without this the scale becomes `unknown`."""
+    assert drhp.SourceUnit.BILLION.value == "billion"
+    m = drhp.Money(
+        value_crore=Decimal("16200.0000"),
+        source_unit=drhp.SourceUnit.BILLION,
+        source_value=Decimal("162"),
+        source_repr="INR 162 billion",
+    )
+    assert m.source_unit is drhp.SourceUnit.BILLION
+    assert m.value_crore == Decimal("16200.0000")
+
+
+def test_financial_year_measurement_detail():
+    """H18: GMR p65 capital WIP; Hathway p372 depreciation across three years."""
+    fy = drhp.FinancialYear(
+        capital_work_in_progress_crore=drhp.Money(value_crore=Decimal("1500.0000")),
+        intangible_assets_under_development_crore=drhp.Money(value_crore=Decimal("75.0000")),
+        depreciation_and_amortisation_crore=drhp.Money(
+            value_crore=Decimal("95.6210"),
+            source_unit=drhp.SourceUnit.MILLION,
+            source_value=Decimal("956.21"),
+        ),
+    )
+    assert fy.capital_work_in_progress_crore.value_crore == Decimal("1500.0000")
+    assert fy.depreciation_and_amortisation_crore.source_unit is drhp.SourceUnit.MILLION
+
+
+def test_litigation_case_holds_three_printed_amounts():
+    """H20: Sahara p668 — original demand, reduced demand, paid under protest."""
+    c = drhp.LitigationCase(
+        case_type="tax",
+        amount_crore=drhp.Money(value_crore=Decimal("1.2919")),
+        amount_demanded_crore=drhp.Money(value_crore=Decimal("542.3416")),
+        amount_reduced_crore=drhp.Money(value_crore=Decimal("1.2919")),
+        amount_paid_under_protest_crore=drhp.Money(value_crore=Decimal("0.3000")),
+    )
+    assert c.amount_demanded_crore.value_crore == Decimal("542.3416")
+    assert c.amount_reduced_crore.value_crore != c.amount_demanded_crore.value_crore
+    assert c.amount_paid_under_protest_crore.value_crore == Decimal("0.3000")
+
+
+def test_share_counts_carry_a_qualifier():
+    """H21: Nuziveedu p138 — 'up to 11,869,466 Equity Shares'. A ceiling is not a point value."""
+    o = drhp.Offer(
+        offer_for_sale_shares=11_869_466,
+        offer_for_sale_shares_qualifier=drhp.Qualifier.UPPER_BOUND,
+    )
+    assert o.offer_for_sale_shares_qualifier is drhp.Qualifier.UPPER_BOUND
+    # default stays exact, so existing payloads keep their meaning
+    assert drhp.Offer().offer_for_sale_shares_qualifier is drhp.Qualifier.EXACT
+
+
+def test_materiality_and_creditor_thresholds_are_data():
+    """H22: IRCON p693 (1% of revenue = Rs.330.10m); Pine Labs p508 (Rs.5,078.18m / Rs.253.91m)."""
+    f = drhp.Financials(
+        litigation_materiality_threshold_pct_of_revenue=Decimal("1"),
+        litigation_materiality_threshold_crore=drhp.Money(value_crore=Decimal("33.0100")),
+        dues_to_creditors_crore=drhp.Money(value_crore=Decimal("507.8180")),
+        material_creditor_threshold_crore=drhp.Money(value_crore=Decimal("25.3910")),
+        material_creditors_count=12,
+    )
+    assert f.litigation_materiality_threshold_pct_of_revenue == Decimal("1")
+    assert f.material_creditors_count == 12
+    assert f.dues_to_creditors_crore.value_crore == Decimal("507.8180")
+
+
+def test_the_four_rejected_candidates_stay_rejected():
+    """Themes G-L: four candidates were rejected as caveat-representable.
+
+    If any of these grows a field, the rejection was silently reversed and the next
+    gate will report it as new.
+    """
+    fin = set(drhp.Financials.model_fields)
+    assert "wilful_defaulter_declaration" not in fin  # (a) express negative
+    assert "dividends_declared" not in fin  # (b) qualitative negative
+    uop = set(drhp.UseOfProceeds.model_fields)
+    assert "pending_deployment_instruments" not in uop  # (c) boilerplate prose
+    assert "material_developments_statement" not in fin  # (d) boilerplate
