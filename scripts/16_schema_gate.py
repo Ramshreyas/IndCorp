@@ -132,6 +132,43 @@ SEEDED_MARKERS: dict[str, str] = {
 # actually manifest: C3 (proceeds vs project cost) is undetectable in a 100%-OFS filing,
 # because there are no proceeds to allocate. Probing HDFC Life / Metropolis for C3 would
 # measure the document, not the panel.
+
+# --- The D28 gate: 20 stratified documents (docs/p2/GATE-selection-2026-11-28.md) ----------
+# `unseen=True` marks the 4 that must never have been read by a human or model before the gate.
+# They HAVE been machine-processed (OFS detector, session 8; chapter segmentation, session 8) —
+# disclosed in the gate pre-registration, not glossed.
+GATE_DOCS: tuple[tuple[str, bool], ...] = (
+    # --- unseen block (never read) ---
+    ("aster-dm-healthcare-limited_2017-08-14_drhp_v1", True),
+    ("sahara-prime-city-limited_2009-10-01_drhp_v1", True),
+    ("tata-capital-limited_2025-08-04_revised_drhp_v1", True),
+    ("nuziveedu-seeds-limited_2015-04-23_drhp_v1", True),
+    # --- 16 hand-checked ---
+    ("brainbees-solutions-limited_2024-05-06_drhp_v1", False),
+    ("tolins-tyres-limited_2024-02-26_drhp_v1", False),
+    ("hdfc-standard-life-insurance-company-limited_2017-08-21_drhp_v1", False),
+    ("hdb-financial-services-limited_2024-11-05_drhp_v1", False),
+    ("ircon-international-limited_2018-03-28_drhp_v1", False),
+    ("metropolis-healthcare-limited_2018-09-28_drhp_v1", False),
+    ("canara-hsbc-life-insurance-company-limited_2025-05-02_drhp_v1", False),
+    ("bptp-limited_2009-12-30_drhp_v1", False),
+    ("hathway-cable-and-datacom-limited_2009-09-30_drhp_v1", False),
+    ("house-of-pearl-fashions-limited_2006-11-02_drhp_v1", False),
+    ("coffee-day-enterprises-limited_2015-06-30_drhp_v1", False),
+    ("emaar-mgf-land-limited_2010-10-04_drhp_v1", False),
+    ("sael-industries-limited_2025-11-07_drhp_v1", False),
+    ("tvs-supply-chain-solutions-limited_2023-05-03_drhp_v1", False),
+    ("gmr-energy-limited_2014-04-03_drhp_v1", False),
+    ("pine-labs-limited_2025-07-07_drhp_v1", False),
+)
+
+# A finding is a CANDIDATE gap when at least this many distinct model families report it on the
+# same (document, section). Convergence is necessary and NOT sufficient — verification by
+# reading is a separate, human step (see the gate pre-registration §4).
+GATE_CONVERGENCE = 4
+# Similarity (difflib ratio on normalised text) at which two findings are the same candidate.
+GATE_SIMILARITY = 0.55
+
 CALIB_DOCS: dict[str, tuple[str, ...]] = {
     "risk": (
         "hdfc-standard-life-insurance-company-limited_2017-08-21_drhp_v1",
@@ -636,6 +673,238 @@ def _strip_fences(s: str) -> str:
 
 
 # --- calibration ------------------------------------------------------------
+
+
+@app.command()
+def gate(
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    workers: int = typer.Option(5, "--workers"),
+    max_usd: float = typer.Option(60.0, "--max-usd"),
+) -> None:
+    """Run the D28 gate: the calibrated panel audits all 20 documents. REPORT ONLY — it never
+    decides pass/fail itself. Candidates require verification by reading (gate prereg §4)."""
+    load_dotenv(".env", override=False)
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    if not key:
+        console.print("[red]OPENROUTER_API_KEY not set[/red]")
+        raise typer.Exit(code=2)
+
+    intact = _build_variants()["C4"]  # the real, unmodified v0.5.0
+
+    # Probe every (document, section) that the segmenter actually produced. A missing section is
+    # recorded as a coverage gap, never silently dropped (gate prereg §5).
+    plan: list[tuple[str, str, str, bool, str]] = []
+    coverage: list[dict] = []
+    for doc, unseen in GATE_DOCS:
+        try:
+            secs = json.loads((Path("data/sections") / f"{doc}.json").read_text())
+            have = {x["key"] for x in secs["sections"]}
+        except FileNotFoundError:
+            coverage.append(
+                {"doc_id": doc, "unseen": unseen, "sections": [], "note": "no sections"}
+            )
+            continue
+        got = []
+        for kind, skey in SECTIONS.items():
+            if skey not in have:
+                continue
+            try:
+                label, body = _section_text(doc, kind)
+            except (LookupError, FileNotFoundError):
+                continue
+            plan.append((doc, kind, label, unseen, body))
+            got.append(kind)
+        coverage.append({"doc_id": doc, "unseen": unseen, "sections": got})
+
+    calls = len(plan) * len(PANEL)
+    console.print(
+        f"gate documents: {len(GATE_DOCS)} | probes: {len(plan)} | models: {len(PANEL)} | "
+        f"calls: {calls}"
+    )
+    uncovered = [c for c in coverage if len(c["sections"]) < 2]
+    if uncovered:
+        console.print(f"[yellow]coverage gaps (fewer than 2 sections): {len(uncovered)}[/yellow]")
+        for c in uncovered:
+            console.print(f"  [yellow]{c['doc_id'][:52]} -> {c['sections'] or 'none'}[/yellow]")
+
+    if dry_run:
+        for doc, kind, _label, unseen, body in plan:
+            flag = "UNSEEN" if unseen else "      "
+            console.print(f"  {flag} {kind:<10} {len(body):>7,} chars  {doc[:46]}")
+        return
+
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    outdir = RUNS_DIR / f"{run_id}-gate"
+    outdir.mkdir(parents=True, exist_ok=True)
+    (outdir / "prompt.txt").write_text(SYSTEM_PROMPT)
+    (outdir / "panel.json").write_text(
+        json.dumps(
+            {
+                "panel": list(PANEL),
+                "schema_version": SCHEMA_VERSION,
+                "gate_convergence": GATE_CONVERGENCE,
+                "gate_similarity": GATE_SIMILARITY,
+                "scoring": "axis + open findings",
+                "coverage": coverage,
+            },
+            indent=2,
+        )
+    )
+
+    tasks = [
+        (doc, kind, label, unseen, body, model)
+        for doc, kind, label, unseen, body in plan
+        for model in PANEL
+    ]
+    t0 = time.time()
+    verdicts: list[Verdict] = []
+    spent = 0.0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = {
+            ex.submit(_call, model, intact, label, body, key): (doc, kind)
+            for doc, kind, label, unseen, body, model in tasks
+        }
+        for i, fut in enumerate(futs, 1):
+            v = fut.result()
+            doc, kind = futs[fut]
+            v.variant, v.doc_id, v.kind = "GATE", doc, kind
+            verdicts.append(v)
+            spent += v.cost
+            console.print(
+                f"[{i:>3}/{len(tasks)}] {kind:<10} {v.model.split('/')[-1]:<20} "
+                f"{(v.n_unrepresentable + v.n_unsupported):>2} findings  {v.latency_s:5.1f}s"
+                + (f" [red]{v.error[:50]}[/red]" if v.error else "")
+            )
+            if spent > max_usd:
+                console.print(f"[red]spend ${spent:.2f} exceeded --max-usd; stopping[/red]")
+                break
+
+    _gate_report(verdicts, outdir, time.time() - t0, coverage)
+
+
+def _norm(t: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", (t or "").lower()).split())
+
+
+def _gate_report(verdicts: list[Verdict], outdir: Path, dt: float, coverage: list[dict]) -> None:
+    with (outdir / "verdicts.jsonl").open("w") as fh:
+        for v in verdicts:
+            fh.write(json.dumps(v.__dict__, default=str) + "\n")
+
+    errs = [v for v in verdicts if not v.ok]
+    console.print(
+        f"\n{len(verdicts)} verdicts in {dt / 60:.1f} min, {len(errs)} errors, "
+        f"${sum(v.cost for v in verdicts):.2f}"
+    )
+
+    # 1. Candidate gaps: >=GATE_CONVERGENCE distinct families on the same (doc, section).
+    by_cell: dict[tuple[str, str], list[dict]] = {}
+    for v in verdicts:
+        if not v.ok:
+            continue
+        try:
+            obj = json.loads(v.raw)
+        except Exception:
+            continue
+        for f in (obj.get("unrepresentable_disclosures") or []) + (
+            obj.get("unsupported_fields") or []
+        ):
+            if not isinstance(f, dict):
+                continue
+            text = f.get("disclosure") or f.get("field_path") or ""
+            by_cell.setdefault((v.doc_id, v.kind), []).append(
+                {
+                    "model": v.model,
+                    "text": text,
+                    "why": f.get("why_schema_cannot_hold_it") or "",
+                    "quote": f.get("quote") or "",
+                }
+            )
+
+    candidates: list[dict] = []
+    for (doc, kind), items in by_cell.items():
+        clusters: list[dict] = []
+        for it in items:
+            placed = False
+            for c in clusters:
+                import difflib
+
+                if difflib.SequenceMatcher(None, _norm(it["text"]), _norm(c["text"])).ratio() >= (
+                    GATE_SIMILARITY
+                ):
+                    c["models"].add(it["model"])
+                    c["items"].append(it)
+                    placed = True
+                    break
+            if not placed:
+                clusters.append({"text": it["text"], "models": {it["model"]}, "items": [it]})
+        for c in clusters:
+            if len(c["models"]) >= GATE_CONVERGENCE:
+                candidates.append(
+                    {
+                        "doc_id": doc,
+                        "section": kind,
+                        "n_families": len(c["models"]),
+                        "models": sorted(m.split("/")[-1] for m in c["models"]),
+                        "disclosure": c["text"][:300],
+                        "sample_quote": next((i["quote"] for i in c["items"] if i["quote"]), ""),
+                        "why": next((i["why"] for i in c["items"] if i["why"]), "")[:400],
+                    }
+                )
+
+    candidates.sort(key=lambda c: (-c["n_families"], c["doc_id"]))
+    console.print(
+        f"\n[bold]CANDIDATE gaps (>= {GATE_CONVERGENCE}/5 families, same document+section): "
+        f"{len(candidates)}[/bold]\n"
+        "  Candidates are NOT verified. Each must be checked against the document AND against\n"
+        "  the four channels (caveats / disclosure_gaps / placeholders / evidence) before it\n"
+        "  counts as a forced change. See gate pre-registration §4."
+    )
+    for c in candidates:
+        console.print(
+            f"  [{c['n_families']}/5] {c['section']:<10} {c['doc_id'][:44]:46s} "
+            f"{c['disclosure'][:90]}"
+        )
+
+    # 2. Axis signals on the INTACT schema: a 'broken' answer means the schema cannot do that job.
+    console.print("\n[bold]Axis answers on the intact schema[/bold] (broken answers = inadequacy)")
+    for _var, (attr, broken, _intact) in AXIS_FOR_VARIANT.items():
+        label = attr.replace("axis_", "")
+        bad = sum(1 for v in verdicts if v.ok and getattr(v, attr) is broken)
+        tot = sum(1 for v in verdicts if v.ok and getattr(v, attr) is not None)
+        console.print(f"  {label:<44s} broken {bad:>3}/{tot}")
+
+    axis_cells: list[dict] = []
+    for doc, kind in sorted({(v.doc_id, v.kind) for v in verdicts if v.ok}):
+        cell = [v for v in verdicts if v.ok and v.doc_id == doc and v.kind == kind]
+        for _var, (attr, broken, _i) in AXIS_FOR_VARIANT.items():
+            n = sum(1 for v in cell if getattr(v, attr) is broken)
+            if n >= GATE_CONVERGENCE:
+                axis_cells.append(
+                    {
+                        "doc_id": doc,
+                        "section": kind,
+                        "axis": attr.replace("axis_", ""),
+                        "broken_answers": n,
+                    }
+                )
+
+    (outdir / "gate.json").write_text(
+        json.dumps(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "panel": list(PANEL),
+                "candidates": candidates,
+                "axis_broken_cells": axis_cells,
+                "cost_usd": round(sum(v.cost for v in verdicts), 4),
+                "errors": len(errs),
+                "coverage": coverage,
+                "note": "REPORT ONLY. No pass/fail. Candidates require verification by reading.",
+            },
+            indent=2,
+        )
+    )
+    console.print(f"\n[bold]No verdict is issued by this command.[/bold] wrote {outdir}/gate.json")
 
 
 @app.command()
