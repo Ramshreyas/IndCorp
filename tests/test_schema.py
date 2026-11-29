@@ -17,13 +17,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.8"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.9"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.8.0"
+    assert drhp.SCHEMA_VERSION == "0.9.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -787,18 +787,45 @@ def test_share_counts_carry_a_qualifier():
     assert drhp.Offer().offer_for_sale_shares_qualifier is drhp.Qualifier.EXACT
 
 
-def test_materiality_and_creditor_thresholds_are_data():
-    """H22: IRCON p693 (1% of revenue = Rs.330.10m); Pine Labs p508 (Rs.5,078.18m / Rs.253.91m)."""
+def test_materiality_basis_is_a_field_not_a_field_name():
+    """H23 correction: five documents disagree on the denominator, so `basis` must be data.
+
+    v0.8.0 shipped `litigation_materiality_threshold_pct_of_revenue`, built from IRCON alone.
+    Metropolis uses 2% of consolidated PAT; SAEL/Tata/Tolins use 5% of average absolute PAT.
+    Writing those into a field named `..._of_revenue` would mislabel the denominator.
+    """
     f = drhp.Financials(
-        litigation_materiality_threshold_pct_of_revenue=Decimal("1"),
-        litigation_materiality_threshold_crore=drhp.Money(value_crore=Decimal("33.0100")),
+        materiality_policies=[
+            drhp.MaterialityPolicy(
+                scope="litigation",
+                basis="pat",
+                pct=Decimal("2"),  # Metropolis p515
+            ),
+            drhp.MaterialityPolicy(
+                scope="litigation",
+                basis="average_absolute_pat",
+                pct=Decimal("5"),
+                amount_crore=drhp.Money(value_crore=Decimal("165.4600")),
+                lookback="last three restated consolidated statements",  # Tata p632
+            ),
+            drhp.MaterialityPolicy(
+                scope="creditors",
+                basis="trade_payables",
+                pct=Decimal("5"),  # SAEL p659
+            ),
+        ],
         dues_to_creditors_crore=drhp.Money(value_crore=Decimal("507.8180")),
-        material_creditor_threshold_crore=drhp.Money(value_crore=Decimal("25.3910")),
         material_creditors_count=12,
     )
-    assert f.litigation_materiality_threshold_pct_of_revenue == Decimal("1")
-    assert f.material_creditors_count == 12
-    assert f.dues_to_creditors_crore.value_crore == Decimal("507.8180")
+    assert [p.basis for p in f.materiality_policies] == [
+        "pat",
+        "average_absolute_pat",
+        "trade_payables",
+    ]
+    assert {p.scope for p in f.materiality_policies} == {"litigation", "creditors"}
+    # the wrong v0.8.0 fields must not survive
+    assert "litigation_materiality_threshold_pct_of_revenue" not in drhp.Financials.model_fields
+    assert "material_creditor_threshold_crore" not in drhp.Financials.model_fields
 
 
 def test_the_four_rejected_candidates_stay_rejected():
@@ -813,3 +840,82 @@ def test_the_four_rejected_candidates_stay_rejected():
     uop = set(drhp.UseOfProceeds.model_fields)
     assert "pending_deployment_instruments" not in uop  # (c) boilerplate prose
     assert "material_developments_statement" not in fin  # (d) boilerplate
+
+
+# ---------------------------------------------------------------------------
+# v0.9 — the 3-document rule applied (docs/schema/v0.9/FINDINGS-v09.md)
+# ---------------------------------------------------------------------------
+
+
+def test_combined_cwip_does_not_force_an_invented_split():
+    """H18b: GMR p65 prints ONE combined CWIP + intangibles-under-development balance."""
+    fy = drhp.FinancialYear(
+        capital_work_in_progress_and_intangibles_combined_crore=drhp.Money(
+            value_crore=Decimal("2500.0000")
+        )
+    )
+    assert fy.capital_work_in_progress_and_intangibles_combined_crore.value_crore == (
+        Decimal("2500.0000")
+    )
+    # and the split form still works for filings that print them apart
+    fy2 = drhp.FinancialYear(
+        capital_work_in_progress_crore=drhp.Money(value_crore=Decimal("1500.0000")),
+        intangible_assets_under_development_crore=drhp.Money(value_crore=Decimal("75.0000")),
+    )
+    assert fy2.capital_work_in_progress_and_intangibles_combined_crore.value_crore is None
+
+
+def test_segment_revenue_is_a_list():
+    """H25: Aster p456, Brainbees p185, Metropolis p145 — three verified splits."""
+    fy = drhp.FinancialYear(
+        revenue_by_segment=[
+            drhp.SegmentRevenue(
+                segment_name="International",
+                amount_crore=drhp.Money(value_crore=Decimal("120")),
+                basis="geography",
+            ),
+            drhp.SegmentRevenue(
+                segment_name="India",
+                amount_crore=drhp.Money(value_crore=Decimal("1267")),
+                basis="geography",
+            ),
+        ]
+    )
+    assert len(fy.revenue_by_segment) == 2
+    assert fy.revenue_by_segment[0].basis == "geography"
+
+
+def test_lock_in_period_can_be_days():
+    """H26: anchor lock-ins are 30 or 90 days — Aster p102, Sahara p84, Tata p133."""
+    li = drhp.LockIn(holder_category="anchor_investor", period_days=90)
+    assert li.period_days == 90
+    assert li.period_months is None
+
+
+def test_convertible_debentures_are_not_preference_shares():
+    """H24: Coffee Day p100, SAEL p1, Emaar p21. A CCD is a debenture that converts."""
+    ccd = drhp.ConvertibleDebentureClass(
+        units=27_160_000,
+        face_value_rupees=Decimal("100"),
+        holder="KKR Mauritius PE Investments II Limited",
+    )
+    cs = drhp.CapitalStructure(convertible_debentures=[ccd])
+    assert cs.convertible_debentures[0].units == 27_160_000
+    assert cs.preference_shares == []  # distinct channels
+    assert drhp.CapitalStructure().convertible_debentures == []
+
+
+def test_below_the_bar_candidates_stay_out():
+    """v0.9 recorded five candidates as below the 3-document bar. They must not creep in.
+
+    If any appears, either the bar was waived silently or a single document drove a field again.
+    """
+    lit = set(drhp.LitigationCase.model_fields)
+    assert "affects_parties" not in lit  # 1 verified instance (GMR)
+    cs = set(drhp.CapitalStructure.model_fields)
+    assert "preference_shareholder_count" not in cs  # 1 instance (Brainbees)
+    offer = set(drhp.Offer.model_fields)
+    assert "rights_issue_crore" not in offer  # 1 instance (Tata) - gate-2 theme G
+    assert "consolidation_eliminated" not in set(
+        drhp.RelatedPartyTransaction.model_fields
+    )  # 1 instance (TVS)
