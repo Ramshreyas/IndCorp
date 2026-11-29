@@ -212,7 +212,33 @@ VARIANT_SECTION = {"C1": "risk", "C2": "financials", "C3": "objects"}
 # Section key -> which part of the document each defect must be probed against.
 # `objects` is where C3's conflation lives; financial statements are where C2's unit
 # loss lives; risk factors are where C1's invented `severity` would fabricate.
-SECTIONS = {"risk": "section:II", "financials": "section:V", "objects": "objects"}
+SECTIONS = {
+    "risk": "section:II",
+    "financials": "section:V",
+    "objects": "objects",
+    # Added for the v0.6.0 re-gate (pre-registration v4). The first gate probed only the three
+    # sections the calibration validated, and four of its five forced changes were in `objects` —
+    # i.e. the schema's coverage of OFFER MECHANICS. These two cover the largest blocks that had
+    # never been audited at all: litigation/regulatory approvals, and capital structure/shareholding.
+    "legal": "section:VI",  # legal & other information: litigation, approvals (19/20 docs)
+    "capital": "capital_structure",  # shareholding, paid-up capital, share counts (20/20 docs)
+}
+
+# Older filings (roughly pre-2016) have no SECTION I-IX labels, so the segmenter emits CHAPTER
+# keys instead ("risk_factors", not "section:II"). Without these fallbacks a 2015 document looks
+# unsegmentable and cannot count as passing — which is what happened to nuziveedu-seeds at gate 1
+# (1 of 3 sections) and was mis-read as a segmentation limitation rather than a scoping bug.
+SECTION_FALLBACKS: dict[str, tuple[str, ...]] = {
+    "risk": ("risk_factors",),
+    "financials": ("financial_statements",),
+    "objects": (),
+    "legal": ("litigation", "other_regulatory"),
+    "capital": ("capitalisation",),
+}
+
+# Which sections the GATE probes. Kept separate from SECTIONS so the calibration (which needs
+# only the three validated axes) is unaffected by widening the gate.
+GATE_SECTIONS: tuple[str, ...] = ("risk", "financials", "objects", "legal", "capital")
 FALLBACK_SECTIONS = {"financials": ("summ_financials",)}
 
 MAX_SECTION_CHARS = 25_000  # ~6k tokens; see the in-flight budget note below
@@ -489,6 +515,11 @@ def _section_text(doc_id: str, kind: str, cap: int = MAX_SECTION_CHARS) -> tuple
     want = SECTIONS[kind]
     span = next((s for s in secs["sections"] if s["key"] == want), None)
     if span is None:
+        for alt in SECTION_FALLBACKS.get(kind, ()):
+            span = next((s for s in secs["sections"] if s["key"] == alt), None)
+            if span:
+                break
+    if span is None:
         for alt in FALLBACK_SECTIONS.get(kind, ()):
             span = next((s for s in secs["sections"] if s["key"] == alt), None)
             if span:
@@ -705,8 +736,10 @@ def gate(
             )
             continue
         got = []
-        for kind, skey in SECTIONS.items():
-            if skey not in have:
+        for kind in GATE_SECTIONS:
+            if SECTIONS[kind] not in have and not any(
+                k in have for k in SECTION_FALLBACKS.get(kind, ())
+            ):
                 continue
             try:
                 label, body = _section_text(doc, kind)
