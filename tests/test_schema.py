@@ -17,13 +17,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.9"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.10"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.9.0"
+    assert drhp.SCHEMA_VERSION == "0.10.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -903,6 +903,37 @@ def test_convertible_debentures_are_not_preference_shares():
     assert cs.convertible_debentures[0].units == 27_160_000
     assert cs.preference_shares == []  # distinct channels
     assert drhp.CapitalStructure().convertible_debentures == []
+
+
+def test_offer_expense_allocation_is_structured():
+    """H27: the offer-expenses rule is data, not prose (8 docs, 2009-2025).
+
+    Adjudicated 2026-11-30 — reverses the gate-1 rejection. See
+    docs/p3/FINDINGS-offer-expenses-adjudication-2026-11-30.md.
+    """
+    alloc = drhp.OfferExpenseAllocation(
+        bearer=drhp.OfferExpenseBearer.SHARED,
+        basis="pro rata to the shares issued in the Fresh Issue and sold in the Offer for Sale",
+        carve_outs=[
+            drhp.OfferExpenseCarveOut(head="listing fees", borne_by=drhp.OfferExpenseBearer.COMPANY),
+        ],
+        reimbursement="paid by the Company in the first instance and reimbursed by the Selling Shareholders",
+    )
+    offer = drhp.Offer(expense_allocation=alloc)
+    assert offer.expense_allocation.bearer is drhp.OfferExpenseBearer.SHARED
+    assert offer.expense_allocation.carve_outs[0].borne_by is drhp.OfferExpenseBearer.COMPANY
+    assert drhp.Offer().expense_allocation is None  # optional; absent when no rule is stated
+
+
+def test_offer_expense_bearer_covers_observed_parties():
+    """H27: every observed bearer is representable — company, SS, shared, BRLMs."""
+    assert {b.value for b in drhp.OfferExpenseBearer} == {
+        "company",
+        "selling_shareholders",
+        "shared",
+        "brlms",
+        "other",
+    }
 
 
 def test_below_the_bar_candidates_stay_out():
