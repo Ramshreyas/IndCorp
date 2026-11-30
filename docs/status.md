@@ -1,13 +1,14 @@
 # Status — read this first
 
-Last updated: **2026-11-29**, session 9 (closed). Next session: **run gate 4** (pre-registration v6
-is frozen and ready).
+Last updated: **2026-11-30**, session 10 (closed). Next session: **verify the teacher packs** for the
+5 pilot docs, then **amend the roadmap for Option C**.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the *why*
 (D1–D32), this file holds *where we are and what is next*.
 
-**Read order:** this file → `AGENTS.md` → `docs/p3/GATE-preregistration-v6-gate4-2026-11-29.md` →
-`docs/p3/FINDINGS-gate-measurement-2026-11-29.md` → the schema findings notes.
+**Read order:** this file → `AGENTS.md` → `docs/p3/GATE-verdict-4-2026-11-30.md` →
+`docs/p3/FINDINGS-offer-expenses-adjudication-2026-11-30.md` →
+`docs/p3/FINDINGS-gate4-unanimous-2026-11-30.md` → `docs/gold/GUIDELINE.md`.
 
 ## How to use this file
 
@@ -18,289 +19,208 @@ This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` hol
 
 # Where we are
 
-**One line:** the schema is at **v0.9.0**, the judging panel is **calibrated**, three gates have run
-(**FAIL / FAIL / VOID**), and the gate's own **measurement rule was just found to be biased by
-phrasing**. Gold labels are still at **0 of 100** — that is the thing that has not moved.
+**One line:** the schema is at **v0.11.0**, gate 4 ran cleanly and **failed on the merits**
+(137 candidates), and the **gold-set question was settled by a scope decision** — Option C:
+frontier teacher labels are the *reference*, a human spot-check bounds the *teacher's* error rate.
+The 100-document human gold set is **abandoned as infeasible for a solo spare-time project**.
 
 ## The state of each piece
 
 | piece | state |
 |---|---|
 | Corpus (P1) | **done.** 2,016 records, 1,947 in corpus, 11.6 GB, 2005–2025, 69 excluded with reasons |
-| Parsing (P2) | **engineering done.** 1,947 docs, 58,222 sections, 61,723 tables, reuse measured |
-| Schema (P3) | **v0.9.0**, 166 tests. Not converged; not frozen |
-| Panel calibration (O23) | **CALIBRATED** — C1 15/15, C2 12/15, C3 15/15, directed questions |
-| D28 gate | **run 3×: FAIL (5 changes) → FAIL (28 candidates) → VOID (spend cap)** |
-| Gate measurement | **just fixed** — text similarity → concept Jaccard; see below |
-| Gold set (P3) | **0 of 100 documents. Untouched all session** |
+| Parsing (P2) | **engineering done.** 1,947 docs, 58,222 sections, 61,723 tables |
+| Schema (P3) | **v0.11.0**, 177 tests. Not converged; not frozen |
+| Panel calibration (O23) | **CALIBRATED** (directed questions) — unchanged this session |
+| D28 gate | **run 4×: FAIL → FAIL → VOID → FAIL (137 candidates)** |
+| Gate measurement | concept Jaccard J≥0.35, pinned; convergence re-pre-registered to ≥2/3 |
+| Gold set (P3) | **Option C adopted.** Contract + guideline + teacher/verify scaffolding built. 0 labels — by design, not by stall |
 | Baselines (P3) | 0 of 4. Not started |
 | P4–P7 | 0% |
 
-## What the session produced
-
-**Schema: v0.5.0 → v0.9.0**, every change traceable to a page and a verbatim quote.
+## What this session produced
 
 | version | what | source |
 |---|---|---|
-| v0.5.0 | 6 gaps (sanction-vs-drawn debt, capex by head, monitoring agency, pre-IPO placement, per-period auditors, Other Matters) | calibration control arm |
-| v0.6.0 | 5 forced changes (Green Shoe, deployed-spend breakdown, per-allottee placement, stated % caps, promoter cost of acquisition) | gate 1 |
-| v0.7.0 | pre-issue capital account: preference classes, lock-in, authorised-capital history, ESOP, pledges, offer allocation | gate 2 themes A–F |
-| v0.8.0 | CWIP/depreciation, `SourceUnit.BILLION`, three litigation amounts, share-count qualifiers, materiality/creditor thresholds | gate 2 themes G–L |
-| **v0.9.0** | **corrects a wrong v0.8.0 field**; adds CCDs, segment revenue, lock-in days. **First version under the 3-document rule** | gate 3 + measurement fix |
+| **v0.10.0** | `Offer.expense_allocation` — **reverses a gate-1 rejection** on new grounds (8 docs) | offer-expenses adjudication |
+| **v0.11.0** | `CapitalStructure.issued_capital_history` (4 docs) + `UseOfProceedsItem.debt_repayment_loans` (3 docs) | gate-4 unanimous tier, verified by reading |
 
-**Panel calibration: CLOSED.** Pre-registration v2 replaced free-text marker mining with **directed
-structured questions**. C3 went 5/15 → **15/15** in one step. The claim is explicitly limited to
-directed questions — unprompted detection is C1 15/15, C2 12/15, **C3 5/15**.
+**Gate 4** (pre-registration v6): 294/294 calls, 0 errors, **$57.08** (cap $75), Pine Labs 5/5,
+**0/294 axis-broken**. Result: **137 candidates at ≥2/3, of which 31 unanimous (3/3)**. FAIL on
+D28's "zero forced changes" — but candidates are unverified leads, not forced changes.
 
 ## The three things a fresh session must know
 
-### 1. The dominant error class — single-document generalisation
+### 1. The gold-set question is settled — do not re-litigate, but the paper trail is incomplete
 
-Three times a field was built from ONE document and a later document contradicted it:
+The blocker was real: 100 human-annotated DRHPs is 300–400 hours, which a solo spare-time project
+cannot fund, and **no existing dataset fits** (searched 2026-11-30: the Indian DRHP corpora are raw
+OCR text or IPO-rating classification, mostly `cc-by-nc-sa` and several sourced from Chittorgarh,
+which D4 excludes; FinQA/DocFinQA are US EDGAR).
 
-| field | built from | contradicted by |
-|---|---|---|
-| `pre_ipo_placement_*` | SAEL (a ceiling) | TVS names three tranched allottees |
-| `…_pct_of_revenue` | IRCON (1% of revenue) | **4 of 5 documents use PAT** → shipped wrong in v0.8.0 |
-| CWIP as two fields | split assumption | GMR prints one combined balance |
+**Option C adopted:** teacher labels are the reference; human spot-check on a sample **measures the
+teacher's error rate**, which is disclosed alongside agreement. The published claim becomes
+"student agrees with frontier teacher X%; teacher error ≈ Y% (human-verified on n)".
 
-After the first I *wrote the lesson down* and then committed the next two. It is now a mechanical
-rule:
+**The amendment is NOT yet written.** `roadmap.md` D6 and `AGENTS.md` rule 2 still say
+"100 human documents / gold is human-produced". **Writing that amendment deliberately is next
+session's first substantive task** — the decision is made, the record is not.
 
-> **No field from fewer than three documents. No field name may assert a basis the documents do
-> not share.**
+### 2. Gate 4's 2/3 tier (106 candidates) is unread
 
-Applied for the first time in v0.9.0, it cut 18 candidates to **3 encodings + 2 corrections + 5
-recorded non-encodings**.
+Pre-registration v6 §3 makes the 2–3 family tier a **reading obligation, not a discard pile**.
+106 candidates were never read. Any v1.0.0 freeze must state that this tier was reviewed.
 
-### 2. The gate's measurement rule was biased — fixed, with consequences
+### 3. The 3-model panel is still provisional — the re-check is now possible
 
-The convergence filter used text similarity (`difflib ≥ 0.55`), which measures **phrasing**. Measured:
-`gpt-6.2-astra` emitted **48.8%** of all findings but joined only **10/18** candidates — and its
-verdicts *do* name the same substances (verified on 4 samples: keyword overlap 6–14 of the
-disclosure's keywords).
-
-Re-clustering the **same verdicts** with concept-token Jaccard:
-
-| measure | candidates |
-|---|---|
-| text 0.55 (shipped) | 18 |
-| concept 0.40 | 14 |
-| **concept 0.35 (adopted)** | **31** |
-| concept 0.30 | 44 |
-
-**A verdict that swings 14→44 on a free parameter is not yet a verdict.** Adopted 0.35; recorded that
-the count is a sensitivity, not a fact. Also: **219 clusters at 2–3 families were discarded unread**
-— that tier is now a reading obligation, not a discard pile.
-
-### 3. One rejection is contested — do not silently reverse it
-
-The **offer-expenses** item ("who bears Offer expenses") was **rejected** at gate 1 and carried
-forward. Under the corrected measure it is **5/5 across four documents**. The original reasoning
-(qualitative prose → `Caveat`) is still coherent, but a feature that recurs in every OFS-heavy offer
-and determines how net proceeds split looks structural.
-
-**Gate 4 runs without the §4.4 exclusion list** so the panel's raw view is recorded. **Adjudicate it
-explicitly next session, after reading the four documents** — do not flip it because a re-measure
-raised its score.
+v6 §2 dropped `gpt-6.2-astra` on **text-clustered** coverage, the measure shown one step earlier to
+be biased against exactly that model. Gate 4 is the concept-clustered run that the re-check needed.
+It has not been done. No release claim may cite panel size as validated.
 
 ## Next actions, in order
 
-1. **Run gate 4** — pre-registration v6 is frozen and ready.
-   `python scripts/16_schema_gate.py gate --workers 5 --max-usd 75`
-   3 models × 98 probes = **294 calls ≈ $60** (measured ~$0.20/call; the $75 cap exists because
-   gate 3 was **voided** by exceeding $85).
-   **Pine Labs' three probes must run first** this time — gate 3 left it at 2/5 sections.
-2. **Read the 2–3 family tier** before accepting any PASS. 219 clusters were discarded unread by the
-   old measure; several looked substantive (bridge-loan confirmations, E-IPO commission caps,
-   creditors counts).
-3. **Adjudicate offer-expenses** with the four documents in hand.
-4. **Re-check the 3-model panel decision** — it was justified on text-clustered coverage, which is the
-   biased measure. Provisional until gate 4 confirms.
-5. **Only then** consider freezing v1.0.0.
-6. **Start the gold set.** It has been 0/100 for the entire session; P4 cannot begin without it and
-   the roadmap already schedules a 5-document pilot (O4).
+1. **Verify the teacher packs.** Run the four-section extraction on all 5 pilot docs
+   (`python scripts/21_teacher_extract.py <doc_id> --sections offer,objects,capital,financials`,
+   ≈ $1–2 total), then `scripts/22_verify_report.py` and mark each row. This produces the teacher
+   error rate that Option C's claim rests on, and the hrs/doc baseline.
+2. **Amend the roadmap for Option C** — a new decision (D33) replacing D6's 100-doc gold premise and
+   amending AGENTS.md rule 2's wording, so the rule and the practice stop disagreeing.
+3. **Read the 2/3 tier** (106 candidates) before accepting any PASS.
+4. **Re-check the 3-model panel** against the concept-clustered gate-4 data.
+5. **Then** consider freezing v1.0.0.
 
 ## Traps already paid for — do not re-learn
 
+* **A frozen pre-registration can be internally unsatisfiable.** v6 §3 said "≥4 of the panel … with
+  3 models that is effectively near-unanimity" — 4 of 3 is impossible, and the shipped
+  `GATE_CONVERGENCE = 4` would have reported **zero candidates by construction**. Caught by a dry
+  run. Re-pre-registered to ≥2/3 and disclosed; the lesson is that a parameter change must be
+  re-read against the panel size it was written for.
+* **The gate script lagged the pre-registration in three other ways** (`SCHEMA_VERSION` still 0.8.0,
+  the task loop still on the 5-model `PANEL` → 490 calls ≈ $100 vs the $75 cap, Pine Labs not
+  first). A dry run before a paid run caught all four. **Always dry-run.**
+* **Frontier teachers fail in *systematic*, not random, ways.** In the first 17-extraction demo:
+  `offer_type` returned the fresh/OFS *composition* when the field means the *book-building method*;
+  `proceeds_received` (a boolean) returned a sentence. Both would survive a "does the quote match
+  the value" check — the error is **semantic, not transcription**. This is the case *for* the human
+  spot-check and is why teacher accuracy must be measured, not assumed.
 * **A spend limit is not a balance.** `limit`/`limit_remaining` is a per-key cap; `GET /api/v1/credits`
-  gives `total_credits − total_usage`. An account with `limit: 250, limit_remaining: 242` had
-  **−$0.11** of actual credit.
-* **Undershot cost estimates three times** ($8→$13, $78→$85, $68→$78), always because a bigger schema
-  grows the prompt. Estimate from a measured $/call, then add 20%.
-* **Smoke-test the token budget on the real prompt** before a 90-call launch. `max_tokens=5000`
-  voided a run at call 3; 16000 still failed until `reasoning.effort` was pinned — the models default
-  to *different* efforts (kimi `max`, fable `high`, others `medium`).
-* **A removal cannot be detected by name.** The model never sees the field it must report missing.
-  That is why calibration uses directed questions on both arms.
-* **`section:II` does not exist in pre-2016 filings** — they use chapter keys (`risk_factors`). The
-  `SECTION_FALLBACKS` fix turned a "segmentation limitation" into full coverage.
-
-## What exists
-
-```
-docs/status.md                          <- you are here
-docs/roadmap.md                         D1–D30, open items, risks, kill criteria
-docs/schema/README.md                   versioning rules
-docs/schema/v0/drhp.py                  superseded draft + the 6 REVIEW questions
-docs/schema/v0/FINDINGS-jsw-cement.md   W1–W11 decisions, page-by-page walkthrough
-docs/schema/v0.1/drhp.py                superseded draft, 13 checks
-docs/schema/v0.1/FINDINGS-batch2.md     C1–C5 corrections, N1–N4 findings, claims ledger
-docs/schema/v0.2/drhp.py                superseded draft, 13 checks
-docs/schema/v0.2/FINDINGS-v02.md        six changes, OFS_EXCLUDED decision, open items
-docs/schema/v0.3/drhp.py                superseded draft (v0.3.0), 13 checks
-docs/schema/v0.3/FINDINGS-v03.md        Offer share-count fields, deferred share check
-docs/schema/v0.4/drhp.py                current contract (v0.4.0), ten G1–G10 changes
-docs/schema/v0.4/FINDINGS-v04.md        verification of all ten gaps (verbatim quotes)
-docs/schema/claims.jsonl                machine-readable claims ledger (14 rows)
-docs/schema/CROSSCHECK-2026-11-19.md    D25 done: 8/8 unanimous supported, 0 contradicted
-docs/p2/FINDINGS-vlm-bench-2026-11-20.md  O22 → D27: Docling primary, VLM fallback
-docs/p2/FINDINGS-table-audit-2026-11-26.md  table header-drop bug (fixed), V1 beats V2
-docs/p2/FINDINGS-sections-2026-11-27.md  chapter segmentation: method + 98.1% title-match
-docs/p2/FINDINGS-reuse-2026-11-28.md   text reuse: 32 near-dup pairs, boilerplate 28.8%
-docs/p2/GATE-selection-2026-11-28.md   the 20 D28 gate docs, OFS detector, disclosures
-docs/p3/FINDINGS-gate-calibration-2026-11-28.md  calibration run 1 (VOID) + 8 real v0.3.0 gaps
-docs/p3/GATE-preregistration-2026-11-28.md       frozen protocol + Amendment 1
-docs/p3/AA-snapshot-2026-11-28.md               D32 panel-selection snapshot (no key needed)
-docs/p1/FINDINGS-sources-2026-11-20.md  SEBI shape verified; BSE blocked, NSE pending
-docs/p1/FINDINGS-crawl-2026-11-21.md    35 docs crawled; D30 verified at n=35; the
-                                        pre-2016 detail-page bug; D29 still open
-docs/p1/FINDINGS-crawl-corrupt-pdf-2026-11-25.md  corrupt page-tree crash + fix; final
-                                        crawl stats; D30 at full-corpus scale
-docs/p1/FINDINGS-reclassify-2026-11-26.md  audit of the 20 no_text_layer records; below
-                                        classifier run; only 5 title-proven non-offer
-                                        scans moved; filter + D30 contract refined
-docs/p2/FINDINGS-table-audit-2026-11-26.md  table-fidelity audit: header-drop bug (fixed),
-                                        V1/V2 model comparison, cell-level accuracy plan
-src/indcorp/ingest/{fetch,manifest,sources}.py  sources.py: SEBI adapter implemented
-src/indcorp/ingest/parse.py             P2 Docling parser (D27): markdown + pages + tables
-src/indcorp/ingest/sections.py          P2 chapter segmentation (ToC + page-label map, fallback)
-src/indcorp/ingest/shingle.py            P2 text reuse: word shingles, KMV MinHash, boilerplate
-                                        + `para_weight` (R6 down-weighting policy)
-tests/fixtures/sebi/                    saved SEBI HTML fixtures (listing + detail,
-                                        incl. real 2013 pages with relative iframes)
-tests/test_sources.py                    14 parser tests
-tests/test_probe.py                     7 text-layer probe tests (synthesized PDFs + corrupt page tree)
-tests/test_parse.py                     4 Docling parser tests (synthesized born-digital PDF)
-tests/test_sections.py                  17 chapter-segmentation tests
-tests/test_shingle.py                   22 text-reuse tests (shingles, KMV, boilerplate, weights)
-tests/test_boilerplate_weights.py        3 tests pinning scalar vs vectorised weight policy
-scripts/{01_snapshot,02_verify,03_probe,04_crosscheck}.py
-scripts/{05_vlm_bench,06_vlm_eval,07_repair_identity,08_parse,09_parse_batch,10_reclassify_exclusions,11_table_accuracy,12_segment,13_reuse,14_boilerplate_minhash,15_select_gate}.py
-runs/2026-11-20-vlm-bench/              transcriptions, manifest, eval.json (gitignored)
-tests/                                  135 passing
-data/samples/                           3 RHPs + extracted text (gitignored)
-```
-
-## Next actions, in order — the plan agreed for 2026-11-29
-
-**Order is "3 then 2" (human-decided 2026-11-28): fix the schema first, then re-panel.**
-**Step 3 DONE (v0.4.0). Step 2 DONE (panel re-selected, provider unblocked, run 2c executed).**
-**Step 2a is now the blocker — and it needs a human decision.**
-
-### Step 3 — the 20-document gate (NEXT, and blocked on pre-registration only)
-1. **The panel is calibrated** (2026-11-29) — D31 binding 2 satisfied for *directed* questions.
-2. **Pre-register the gate before running it.** Three open decisions:
-   * **Scoping.** A DRHP is 500+ pages; one prompt cannot hold it. Decide per-section vs chunked,
-     and cap it exactly as the calibration did (25k chars/section is the validated size).
-   * **The criterion.** What counts as "the document forces a schema change"? The calibration
-     validated three named axes; the gate needs either a fixed axis list or a rule for turning
-     open-ended findings into a yes/no. This is the gate's actual substance — write it first.
-   * **Coin-flip discipline.** A verdict per (document, axis) across 5 models, or per document?
-3. **The 4 unseen documents must stay unread** until the gate runs. Any automated pass that touches
-   them must be logged (this was already a flagged issue in session 8).
-4. **Do not gate on the strength of the calibration's *stronger* sibling claim.** The unprompted
-   result is C1 15/15, C2 12/15, C3 5/15; say so in the gate's write-up.
-
-### Deliberately deferred
-* **v0.6 from the ~119 unverified control findings** — do not absorb without reading the document.
-  Six were absorbed into v0.5.0 that way; the rest are model claims.
-* **The seeding-procedure defect** — variants do not rewrite dependent field descriptions. Fix
-  before any future marker-based run treats its own output as a measurement.
-
-### Step 2 — re-panel ✅ DONE
-5. **Provider unblocked** — the in-flight budget was account-specific, not platform-wide. The
-   current key passes every size incl. 5-way concurrency; no credits added.
-6. **Panel re-selected per D32** — AA's top six are now serverable, so the run-1 panel was
-   indefensible. Panel B is fable-5.2 / gpt-6.2-astra / gemini-4-neon / kimi-k3.1-pro /
-   muse-wonder. Snapshot committed before any verdict.
-7. **Run 2c executed** (Amendments 2–4): 90/90, 0 errors, $7.68. **Panel FAILED calibration,
-   but on instrument power, not judgement.** C1 15/15; C2/C3 inconclusive because the intact
-   control is densely wrong on those sections.
-
-### Standing rules, unchanged
-7. **Do not gate v0.4.0.** D31 binding 2: the panel has no authority. Beyond that, v0.4.0 is
-   **not converged** — the intact control drew 199 findings / 45 verdicts, 5–6 per verdict on
-   financials and objects. The gate question ("do 20 documents force zero changes") would fail
-   on the merits even with a calibrated panel.
-
-8. **Resolve the D15 cross-split near-dup** — `kronox-lab-sciences` 2023-12-04 (train) ↔ 2024-01-31 (dev), Jaccard 0.730 — and set a policy for the 0.699 `stallion-india-fluorochemicals` pair. Record doc_ids, not just a count (`pair list: runs/2026-11-28-reuse/neardup.txt`).
-9. **A/B the R6 weighting policy at P4** — flat floor (alpha=0.3) is a mild correction (mean doc weight 0.9135); the largest template is still fed 902×. Compare against sublinear `1/(1+log n)` or a per-template exposure cap (`FINDINGS-reuse-2026-11-28.md` §5).
-10. **Data-quality flag for P3:** ~0.5% of docs (2/400, both 2010) have a corrupt text layer (mojibake — `bharatiya-global-infomedia`, `gemini-engi-fab`). A text-*quality* gate is not yet part of `probe_pdf`; recorded, not fixed.
-11. **Do not evaluate anything in the 2025 window** until a release candidate exists — AGENTS.md rule 3. Downloading was fine; scoring is not.
-
-## Needs the human
-
-**Nothing open.** D32 no longer needs an API key: the AA public leaderboard is readable via
-the web tool and a dated snapshot is committed (`docs/p3/AA-snapshot-2026-11-28.md`). Add
-`ARTIFICIAL_ANALYSIS_API_KEY` only if a *scriptable* snapshot is wanted.
-
-**One thing to know for step 2:** AA's catalogue runs ahead of the serving providers'. On
-2026-11-28 none of AA's top six models appeared on OpenRouter, so panel selection is a
-**two-source join** (AA rank ∩ provider availability) — and the join must be recorded, since
-a panel picked at AA rank #8 for availability is not the panel D32 describes.
-
-For reference, nothing else is outstanding: D28/D29/D30 closed earlier, and the full crawl
-found **no scanned DRHP** — 20 image-only 1-page scans in total, all ancillary filings
-(15 `no_text_layer` real doc-types lost to a scan + 5 `not_an_offer_document` that are also
-scans, reclassified 2026-11-26).
-D30 does not need re-escalation. The only exclusions that remain are deliberate
-(`not_an_offer_document`), genuine dead links (`fetch_failed` ×2), and one corrupt page
-tree (`unreadable` ×1).
+  gives `total_credits − total_usage`.
+* **Undershot cost estimates three times** ($8→$13, $78→$85, $68→$78), always because a bigger
+  schema grows the prompt. Estimate from a measured $/call, then add 20%. (Gate 4 came in
+  **under** its estimate at $57 vs $60 — the first time, on a smaller 3-model panel.)
+* **A removal cannot be detected by name.** The model never sees the field it must report missing;
+  that is why calibration uses directed questions on both arms.
+* **`section:II` does not exist in pre-2016 filings** — they use chapter keys (`risk_factors`).
+  `SECTION_FALLBACKS` turned a "segmentation limitation" into full coverage.
+* **The manifest's `local_path` is relative to `data/`**, not the repo root. A report generator that
+  resolves it against cwd emits dead `file://` links.
+* **`typer` collapses a single `@app.command()` into a no-subcommand app** — `script.py pilot` fails
+  with "unexpected extra argument"; call the script with flags only.
 
 ## Do not treat as settled
 
-- **Boilerplate is measured two ways now, and neither reaches R5's "60–70%".** Exact
-  (byte-identical) 28.8%; near-identical (10-word-shingle Jaccard ≥ 0.7) 32.0% (24.4%
-  word-weighted); even a loose J≥0.3 is 52.2%. The gap is *semantic* templating, which
-  shingles cannot see — the roadmap's R5/R6 wording should be corrected to the measured
-  lexical figure rather than left as an assumption. Document-level near-dup *is*
-  measured: 32 pairs ≥ 0.7, all same-issuer, 1 cross-split.
-- **The corpus snapshot is final as of 2026-11-25** (2,016 records / 1,947 in corpus).
-  It is a snapshot of *what SEBI hosts and is born-digital*, not a claim of completeness
-  against the ~2,000 target — see the D29 bullet below.
-- **D27 is amended by D30 and the roadmap is the record of that.** v1 has no OCR path.
-  Nothing in v1 may claim scanned-page handling.
-- **D30 holds at full-corpus scale, with a sharper qualification.** 20 documents were
-excluded as image-only scans — but **15 are `no_text_layer`** (real doc-types lost to a
-scan: 10 addendum notices, 2 abridged-prospectus application forms, 3 SEBI-labelled
-"DRHP" 1-page scans that are really abridged prospectuses) and **5 are
-`not_an_offer_document`** (public notices / issue ads / an objects-update notice that are
-also scans — reclassified 2026-11-26, `docs/p1/FINDINGS-reclassify-2026-11-26.md`). **All
-20 are 1-page ancillary filings; none is a full offer document.** A corpus DRHP is 100–600
-pages, so "no scanned *offer document* found" still holds. One further document
-(`prakash-steelage`) is excluded `unreadable`, not `no_text_layer`: born-digital but a
-corrupt page tree. The title-filter gap is now closed for the two remaining titles
-(`"issue ad"`, `"update in the objects"`); the 3 SEBI-labelled-"DRHP" abridged-prospectus
-scans cannot be recovered from the title and stay honestly in `no_text_layer`.
-- **The OCR fallback is still unbenchmarked.** D30 descoped it on the grounds that it was
-  unjustifiable, not that a VLM was measured on a scan. `wog-technologies` (18 text-free
-  pages of 504) is the test case if it is ever revisited.
-- **C1 (risk taxonomy) is judged from n=3.** The claim that risk-factor grouping is
-  issuer-specific could be wrong; three documents cannot establish a corpus-wide fact.
-  Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`. D28 now says the
-  string that closes this is 20 documents with the last ~4 unseen.
-- **D29 is verified, not just derived.** The DRHP sub-listing holds **2,292** rows
-  (2004-06-08 → 2026-11-25): 2,026 in the 2005–2025 window, 233 × 2026, 33 × 2004 — the
-  latter two are correctly out of scope. The in-window count (2,026) clears the ~2,000
-  target, so dropping BSE costs nothing real. The manifest's 2,016 records vs 2,026
-  in-window rows is a ~10-row dedup/unresolvable delta, not a coverage hole. The
-  withdrawn/lapsed question remains open.
+- **The gold set is now teacher-referenced, so every downstream F1 is "agreement with a frontier
+  teacher, plus a measured teacher-error bound" — not "measured correctness".** That is a weaker
+  claim than the roadmap originally licensed, and every model card, blog post and paper must say
+  so in those words. D31's own disclosure rule ("schema adequacy was model-adjudicated") now has a
+  sibling: **"reference labels were teacher-produced; teacher error was human-verified at n=X."**
+- **Boilerplate is measured two ways and neither reaches R5's "60–70%".** Exact 28.8%;
+  near-identical (J≥0.7) 32.0%; loose J≥0.3 52.2%. The gap is *semantic* templating, which shingles
+  cannot see. 32 near-dup doc pairs ≥0.7, all same-issuer, 1 cross-split.
+- **The corpus snapshot is final as of 2026-11-25** (2,016 records / 1,947 in corpus) — a snapshot
+  of what SEBI hosts and is born-digital, not a completeness claim.
+- **D27 is amended by D30 and the roadmap is the record.** v1 has no OCR path; nothing in v1 may
+  claim scanned-page handling.
+- **D30 holds at full-corpus scale.** 20 image-only 1-page scans: 15 `no_text_layer` + 5
+  `not_an_offer_document`. None is a full offer document. One further doc (`prakash-steelage`) is
+  `unreadable` (corrupt page tree), not a scan.
+- **C1 (risk taxonomy) is judged from n=3.** Three documents cannot establish a corpus-wide fact.
+  Same applies to every "ALWAYS/computable" claim in `CHECK_SPEC`.
+- **D29 is verified, not just derived.** 2,292 listing rows; 2,026 in-window; clears the ~2,000
+  target. The withdrawn/lapsed question remains open.
 - `docs/roadmap.md` §2 token estimate (~545k/document) comes from three documents.
 
 ---
 
+
+---
+
 # Session log (newest first)
+
+## Session 10 — 2026-11-30 (gate 4 FAIL, v0.10.0/v0.11.0, and the gold-set decision)
+
+**Goal:** run gate 4 (pre-registration v6), then act on what it found.
+
+**Done**
+- **Gate 4 executed cleanly.** 294/294 calls, 0 errors, $57.08 (cap $75), 30.8 min. Pine Labs 5/5
+  (gate 3 left it at 2/5 — the ordering fix worked). **0/294 axis-broken** on all three directed
+  axes. Result: **137 candidates at >=2/3, 31 of them unanimous**. FAIL on the merits.
+  Four gate-script defects were found by a dry run **before** paying for the run: `SCHEMA_VERSION`
+  was still 0.8.0; the task loop still used the 5-model `PANEL` (490 calls ~ $100 vs a $75 cap);
+  `GATE_CONVERGENCE = 4` was **unreachable with 3 models** (re-pre-registered to 2, disclosed);
+  "Pine Labs first" was unimplemented. `docs/p3/GATE-verdict-4-2026-11-30.md`.
+- **Offer-expenses adjudicated -> ENCODE (v0.10.0).** Read the four required documents plus four
+  more; eight documents 2009-2025 share the same four-part structure (bearer, basis, carve-outs,
+  reimbursement). Reversed the gate-1 rejection on **new grounds** — it is an allocation rule that
+  determines how net proceeds split, and in a pure-OFS offer the disclosure currently has *no field
+  at all* (`UseOfProceeds` is the Company's-proceeds block). Not reversed because the re-measure
+  raised its score. `docs/p3/FINDINGS-offer-expenses-adjudication-2026-11-30.md`.
+- **Unanimous tier verified -> v0.11.0.** The other 28 unanimous candidates were read against the
+  documents. Two clear the 3-document bar and were encoded: `issued_capital_history` (4 docs:
+  HDB p35, HDFC Life p111, IRCON p105, Metropolis p94 — distinct from *authorised* capital
+  history) and `debt_repayment_loans` + `outstanding_principal_crore` (3 docs: Aster p114,
+  BPTP p99, GMR p109). **21 candidates recorded as below the bar** (1-2 docs each) rather than
+  dropped silently. Interim-use-of-proceeds is a **carried rejection**, not re-opened.
+  `docs/p3/FINDINGS-gate4-unanimous-2026-11-30.md`.
+- **Gold set: Option C adopted, scaffolding built.** After the human raised the real blocker (300-
+  400 hrs is infeasible solo) and asked whether existing datasets could substitute: searched, found
+  none that fit (raw OCR text / IPO-rating classification / `cc-by-nc-sa` / Chittorgarh-sourced;
+  FinQA-DocFinQA are US EDGAR). Adopted **Option C** — teacher labels as reference, human
+  spot-check measures the teacher's error rate. Built `src/indcorp/eval/gold.py` (GoldLabel +
+  `validate_gold_label` save gate + `missing_evidence` by diff against all-defaults),
+  `docs/gold/GUIDELINE.md`, `scripts/20_select_gold.py` (pinned 5-doc dev pilot),
+  `scripts/21_teacher_extract.py` + `scripts/22_verify_report.py` (frontier extraction -> HTML
+  verification pack with `file://` PDF page links, inline page text, tick/cross tally, JSON export).
+- **Demo run on `le-travenues` (OFS-heavy)**: 17 extractions across offer + objects, ~$0.20.
+- **Split landscape measured:** dev = 61 docs / **47 DRHPs**, and ~all mixed offers (46/47); zero
+  pure-OFS in 2024 H1. test = 380, train = 1,506. So a 100-doc gold set is necessarily mostly test,
+  and OFS-heavy coverage must come from test.
+- 177 tests passing (9 new: 7 gold-contract, 2 schema).
+
+**Got wrong / flagged**
+1. **I presented the 100-doc human gold set as a mere next step, not a scope decision.** The
+   roadmap's own K2 kill criterion already anticipated cutting to 50 docs; I should have surfaced
+   the hours/cost tradeoff and the alternatives *when planning the pilot*, not after the human
+   objected. *Lesson: when a "next action" implies hundreds of human hours for a solo project,
+   price it before proposing it.*
+2. **I briefly framed the pilot as "you annotate 5, and if they match the panel, models do the
+   rest"** — which would have made gold circular and inverted the purpose of the pilot (guideline
+   validation + hrs/doc). The human's question exposed the muddle; the correct statement is that
+   gold/reference and panel are independent, and the only agreement that matters is human-vs-human
+   (IAA).
+3. **The frozen pre-registration was internally unsatisfiable** (>=4 of a 3-model panel) and I did
+   not notice when writing it — a dry run caught it. Disclosed in the verdict doc and re-pinned to
+   >=2/3 rather than silently changed.
+4. **Gate 4's candidates were produced by a measure I had just shown to be phrasing-sensitive**,
+   and I still have not re-checked the 3-model panel decision that the same biased measure
+   justified. Carried forward, not resolved.
+5. **The Option C decision is not yet in the roadmap.** D6 and AGENTS.md rule 2 still describe the
+   100-doc human gold set, so the written rules and the actual plan now disagree. This is the
+   most important loose end in the repo.
+6. **The teacher demo immediately produced two semantic errors** (`offer_type` -> composition
+   instead of book-building method; `proceeds_received` boolean -> a sentence). Useful evidence that
+   teacher error is systematic, but it also means the verify pack must be read by someone who knows
+   the schema's *meaning*, not just someone checking quote-vs-value.
+7. **I destroyed the append-only session log** by rewriting the whole file instead of only the
+   top half, then dropped the log header while restoring. Recovered every entry from
+   `git show HEAD:docs/status.md`; no log entry was lost. *Lesson: "rewrite the top half" is an
+   anchored edit, never a whole-file write.*
+
+**Open / next**
+- Verify the teacher packs on 5 pilot docs -> teacher error rate + hrs/doc.
+- Write D33 (Option C) and amend AGENTS.md rule 2 to match.
+- Read the 2/3 tier (106). Re-check the 3-model panel. Then consider v1.0.0.
 
 ## Session 9 (cont.) — 2026-11-29 (gate 3 VOID, v0.9.0, and the clustering fix)
 
