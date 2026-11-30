@@ -55,12 +55,11 @@ app = typer.Typer(add_completion=False, help=__doc__, no_args_is_help=True)
 console = Console()
 
 OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
-SCHEMA_VERSION = "0.8.0"
-# ^ AMENDED 2026-11-29 (Amendment 8). v0.5.0 fixes H1 — FundingSource conflating sanctioned vs
-# drawn debt — which was the defect that made C3 unsatisfiable: the panel found it on the INTACT
-# schema, in the same section C3 was seeded in, so no paired delta could separate them. With H1
-# fixed the control should stop matching and C3 becomes measurable
-# (docs/schema/v0.5/FINDINGS-v05.md, docs/p3/FINDINGS-c3-unsatisfiable-2026-11-29.md).
+SCHEMA_VERSION = "0.9.0"
+# ^ GATE 4 audits v0.9.0 (pre-registration v6 §3: "Schema: v0.9.0, audited in full"). Was 0.8.0
+# through the calibration closure; the audited schema is now v0.9.0, so _base_schema() loads
+# docs/schema/v0.9/drhp.py for the gate. Calibration is CLOSED and will not re-run against this
+# value — only the gate (and `variants`) call _base_schema from here.
 GATE_DIR = Path("data/gate")
 VARIANT_DIR = GATE_DIR / "schema_variants"
 RUNS_DIR = Path("runs")
@@ -186,7 +185,15 @@ GATE_DOCS: tuple[tuple[str, bool], ...] = (
 # A finding is a CANDIDATE gap when at least this many distinct model families report it on the
 # same (document, section). Convergence is necessary and NOT sufficient — verification by
 # reading is a separate, human step (see the gate pre-registration §4).
-GATE_CONVERGENCE = 4
+#
+# CHANGED 2026-11-29 for the 3-model gate panel (pre-registration v6 §2). The old value (4) was
+# written for the 5-model panel (">= 4/5", i.e. at most one dissent) and is UNREACHABLE with a
+# 3-model panel (max 3 distinct families) — it would make every gate report an empty candidate
+# list by construction. The 3-model analog of "at most one dissent" is ">= 2/3", which
+# pre-registration v6 §3 calls "near-unanimity". This is a re-pre-registration of the
+# convergence count (the frozen doc carried ">= 4" unmodified and is internally unsatisfiable).
+# Unanimous (3/3) candidates sort above 2/3 in the report.
+GATE_CONVERGENCE = 2
 
 # --- Clustering measure (CHANGED 2026-11-29, pre-registration v6) -------------
 # Was: difflib ratio >= 0.55 on the finding text. That measures PHRASING, and it penalised the most
@@ -857,7 +864,7 @@ def gate(
         console.print("[red]OPENROUTER_API_KEY not set[/red]")
         raise typer.Exit(code=2)
 
-    intact = _build_variants()["C4"]  # the real, unmodified v0.5.0
+    intact = _build_variants()["C4"]  # the real, unmodified audited schema (v0.9.0)
 
     # Probe every (document, section) that the segmenter actually produced. A missing section is
     # recorded as a coverage gap, never silently dropped (gate prereg §5).
@@ -885,6 +892,12 @@ def gate(
             plan.append((doc, kind, label, unseen, body))
             got.append(kind)
         coverage.append({"doc_id": doc, "unseen": unseen, "sections": got})
+
+    # Pre-registration v6 §5: Pine Labs' unrun probes run FIRST this time. Gate 3 left it at
+    # 2/5 sections because it sat last in GATE_DOCS and the spend cap cut result collection
+    # mid-iteration. Sorting it to the front means its futures are submitted and collected
+    # before anything the cap could truncate.
+    plan.sort(key=lambda p: p[0] != "pine-labs-limited_2025-07-07_drhp_v1")
 
     calls = len(plan) * len(GATE_PANEL)
     console.print(
@@ -924,7 +937,7 @@ def gate(
     tasks = [
         (doc, kind, label, unseen, body, model)
         for doc, kind, label, unseen, body in plan
-        for model in PANEL
+        for model in GATE_PANEL
     ]
     t0 = time.time()
     verdicts: list[Verdict] = []
@@ -1023,15 +1036,15 @@ def _gate_report(verdicts: list[Verdict], outdir: Path, dt: float, coverage: lis
 
     candidates.sort(key=lambda c: (-c["n_families"], c["doc_id"]))
     console.print(
-        f"\n[bold]CANDIDATE gaps (>= {GATE_CONVERGENCE}/5 families, same document+section): "
-        f"{len(candidates)}[/bold]\n"
+        f"\n[bold]CANDIDATE gaps (>= {GATE_CONVERGENCE}/{len(GATE_PANEL)} families, "
+        f"same document+section): {len(candidates)}[/bold]\n"
         "  Candidates are NOT verified. Each must be checked against the document AND against\n"
         "  the four channels (caveats / disclosure_gaps / placeholders / evidence) before it\n"
         "  counts as a forced change. See gate pre-registration §4."
     )
     for c in candidates:
         console.print(
-            f"  [{c['n_families']}/5] {c['section']:<10} {c['doc_id'][:44]:46s} "
+            f"  [{c['n_families']}/{len(GATE_PANEL)}] {c['section']:<10} {c['doc_id'][:44]:46s} "
             f"{c['disclosure'][:90]}"
         )
 
