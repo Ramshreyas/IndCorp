@@ -17,13 +17,13 @@ import pytest
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.10"))
+sys.path.insert(0, str(ROOT / "docs" / "schema" / "v0.11"))
 
 import drhp  # noqa: E402
 
 
 def test_version_is_pinned():
-    assert drhp.SCHEMA_VERSION == "0.10.0"
+    assert drhp.SCHEMA_VERSION == "0.11.0"
     assert drhp.DRHPExtraction().schema_version == drhp.SCHEMA_VERSION
 
 
@@ -934,6 +934,43 @@ def test_offer_expense_bearer_covers_observed_parties():
         "brlms",
         "other",
     }
+
+
+def test_issued_capital_history_is_distinct_from_authorised():
+    """H28: issued/paid-up capital events (allotment, buy-back, bonus, sub-division).
+
+    Four docs: HDB p35, HDFC Life p111, IRCON p105, Metropolis p94.
+    """
+    ev = drhp.ShareCapitalEvent(
+        event_type=drhp.ShareCapitalEventType.SUB_DIVISION,
+        event_date=date(2018, 9, 20),
+        shares=10_035_736,
+        face_value_rupees=Decimal("10"),
+        ratio="10 to 2",
+        shares_after=50_178_680,
+    )
+    cs = drhp.CapitalStructure(issued_capital_history=[ev])
+    assert cs.issued_capital_history[0].shares_after == 50_178_680
+    assert cs.authorised_capital_history == []  # distinct channels
+    assert drhp.CapitalStructure().issued_capital_history == []
+
+
+def test_debt_repayment_loan_separates_outstanding_from_proceeds():
+    """H29: a debt-repayment object prints the outstanding principal separately from the part
+    paid from Net Proceeds (BPTP p99: Rs.3,250m of Rs.7,716.11m)."""
+    uop = drhp.UseOfProceedsItem(
+        amount_from_proceeds=drhp.Money(value_crore=Decimal("3250")),
+        outstanding_principal_crore=drhp.Money(value_crore=Decimal("7716.11")),
+        outstanding_as_of=date(2009, 12, 2),
+        debt_repayment_loans=[
+            drhp.DebtRepaymentLoan(
+                lender="LIC", outstanding_crore=drhp.Money(value_crore=Decimal("5000"))
+            ),
+        ],
+    )
+    assert uop.amount_from_proceeds.value_crore == Decimal("3250")
+    assert uop.outstanding_principal_crore.value_crore == Decimal("7716.11")
+    assert uop.debt_repayment_loans[0].lender == "LIC"
 
 
 def test_below_the_bar_candidates_stay_out():

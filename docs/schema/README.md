@@ -16,7 +16,8 @@ schema version it was produced under.
 | `0.7.0` | `v0.7/drhp.py` | **Superseded by `0.8.0`.** One coherent pass on the pre-issue capital account, forced by the D28 re-gate: preference share classes, lock-in terms, authorised-capital history, share premium, shareholder count, ESOP pool, pledges as data, offer allocation. Themes G–L still unverified. See `v0.7/FINDINGS-v07.md`. |
 | `0.8.0` | `v0.8/drhp.py` | **Superseded by `0.9.0` — it shipped a wrong field.** Re-gate themes G–L: CWIP/intangibles/depreciation, `SourceUnit.BILLION`, three litigation amounts, share-count qualifiers, materiality and creditor thresholds. Four candidates rejected and pinned by test. See `v0.8/FINDINGS-v08.md`. |
 | `0.9.0` | `v0.9/drhp.py` | **Superseded by `0.10.0`.** Corrects v0.8.0's materiality field (`basis` is now data, not part of a name) and the CWIP split; adds convertible debentures, segment revenue, lock-in days. First version built under the **3-document rule**. Five candidates recorded as below the bar. See `v0.9/FINDINGS-v09.md`. |
-| `0.10.0` | `v0.10/drhp.py` | **Current draft.** Encodes the offer-expenses allocation rule (`Offer.expense_allocation`), reversing a gate-1 rejection on new grounds (8 documents, 2009–2025). See `docs/p3/FINDINGS-offer-expenses-adjudication-2026-11-30.md`. |
+| `0.10.0` | `v0.10/drhp.py` | **Superseded by `0.11.0`.** Encodes the offer-expenses allocation rule (`Offer.expense_allocation`), reversing a gate-1 rejection on new grounds (8 documents, 2009–2025). See `docs/p3/FINDINGS-offer-expenses-adjudication-2026-11-30.md`. |
+| `0.11.0` | `v0.11/drhp.py` | **Current draft.** Encodes the issued/paid-up share capital history (`CapitalStructure.issued_capital_history`, 4 docs) and the debt-repayment loan detail (`UseOfProceedsItem.debt_repayment_loans`, 3 docs) from the gate-4 unanimous tier. See `docs/p3/FINDINGS-gate4-unanimous-2026-11-30.md`. |
 
 ## Rules
 
