@@ -117,32 +117,44 @@ def missing_evidence(extraction: DRHPExtraction) -> list[str]:
         "extraction_pass",
     }
     evidence: dict[str, Any] = extraction.evidence or {}
-    dumped = extraction.model_dump(mode="json", exclude=exclude)
-    defaults = DRHPExtraction().model_dump(mode="json", exclude=exclude)
+    ref = DRHPExtraction()
     missing: list[str] = []
 
-    def walk(dnode: Any, defnode: Any, ptr: str) -> None:
-        if isinstance(dnode, dict):
-            # Money (and any Money-shaped object) is a single evidence-bearing leaf.
-            if "value_crore" in dnode or "source_value" in dnode:
-                default_money = defnode if isinstance(defnode, dict) else None
-                differs = (
-                    dnode.get("value_crore") != (default_money or {}).get("value_crore")
-                    or dnode.get("source_value") != (default_money or {}).get("source_value")
-                )
-                if differs and ptr not in evidence:
+    def walk(node: Any, refnode: Any, ptr: str) -> None:
+        # Money (and any Money-shaped leaf) is a single evidence-bearing leaf.
+        if isinstance(node, _schema.Money):
+            if node != refnode and ptr not in evidence:
+                missing.append(ptr)
+            return
+        if isinstance(node, BaseModel):
+            for name, field in type(node).model_fields.items():
+                if name in exclude:
+                    continue
+                walk(getattr(node, name), getattr(refnode, name, None), f"{ptr}/{name}")
+            return
+        if isinstance(node, list):
+            if node and not isinstance(node[0], BaseModel):
+                # A list of scalars (e.g. `list[str]`) is a single leaf, evidenced at the
+                # field pointer — do not descend into the individual strings.
+                if node != refnode and ptr not in evidence:
                     missing.append(ptr)
                 return
-            for k, v in dnode.items():
-                walk(v, defnode.get(k) if isinstance(defnode, dict) else None, f"{ptr}/{k}")
-        elif isinstance(dnode, list):
-            # Any present element is extracted (the default is an empty list).
-            for i, v in enumerate(dnode):
-                walk(v, None, f"{ptr}/{i}")
-        elif dnode != defnode and ptr not in evidence:
+            # Each element is compared against its own default (a fresh instance of the
+            # element model), NOT against None: a partially-filled block must flag only the
+            # leaves the annotator actually set, not every default leaf in the container.
+            for i, v in enumerate(node):
+                if isinstance(refnode, list) and i < len(refnode):
+                    rv = refnode[i]
+                elif isinstance(v, BaseModel):
+                    rv = type(v)()
+                else:
+                    rv = None
+                walk(v, rv, f"{ptr}/{i}")
+            return
+        if node != refnode and ptr not in evidence:
             missing.append(ptr)
 
-    walk(dumped, defaults, "")
+    walk(extraction, ref, "")
     return sorted(missing)
 
 

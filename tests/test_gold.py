@@ -59,3 +59,24 @@ def test_evidence_without_quote_is_flagged():
 
 def test_default_label_has_nothing_to_evidence():
     assert gold.missing_evidence(DRHPExtraction()) == []
+
+
+def test_partially_filled_list_flags_only_set_leaves():
+    # A block with one populated leaf must flag only that leaf — not every default
+    # leaf in the container (regression: list elements were compared against None).
+    extraction = DRHPExtraction(
+        financials=[
+            S.Financials(
+                years=[S.FinancialYear(fiscal_year="FY2024")],
+            )
+        ]
+    )
+    assert gold.missing_evidence(extraction) == ["/financials/0/years/0/fiscal_year"]
+
+
+def test_list_of_scalars_is_one_leaf():
+    extraction = DRHPExtraction(
+        intermediaries=S.Intermediaries(lead_managers=["Kotak", "ICICI"]),
+        evidence={"/intermediaries/lead_managers": S.Span(page=1, quote="BRLMs")},
+    )
+    assert gold.missing_evidence(extraction) == []
