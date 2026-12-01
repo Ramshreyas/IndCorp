@@ -332,6 +332,20 @@ def import_(fill: str) -> None:
         )
     extraction.disclosure_gaps = gap_models
 
+    placeholders = doc.get("placeholders", [])
+    ph_models = []
+    for ph in placeholders:
+        pointer = ph.get("pointer") or ""
+        if not pointer or pointer == "/":
+            continue
+        kw = {"pointer": pointer, "token": "bullet"}
+        if ph.get("page"):
+            kw["page"] = int(ph["page"])
+        if ph.get("quote"):
+            kw["quote"] = str(ph["quote"])[:200]
+        ph_models.append(_schema.Placeholder(**kw))
+    extraction.placeholders = ph_models
+
     label = GoldLabel(
         doc_id=doc.get("doc_id") or p.parent.name,
         annotator=doc.get("annotator", ""),
@@ -446,7 +460,7 @@ _JS = """
 function tally(){let n=0;document.querySelectorAll('.row').forEach(r=>{const v=r.querySelector('.val');const anyVal=v&&v.tagName==='DIV'?r.querySelector('input'):v;if(anyVal&&anyVal.value.trim())n++});document.getElementById('n').textContent=n}
 function filter(){const q=document.getElementById('fq').value.toLowerCase();document.querySelectorAll('.row').forEach(r=>{const t=r.querySelector('.p').textContent.toLowerCase();r.classList.toggle('hidden',!t.includes(q));const sec=r.closest('div[id^=sec-]');})}
 function moneyVal(row){const o={};row.querySelectorAll('.money input,.money select').forEach(e=>{if(e.value.trim())o[e.dataset.k]=e.value.trim()});return o}
-function exportJSON(){const rows=[];document.querySelectorAll('.row').forEach(r=>{const kind=r.dataset.kind;let val=kind==='money'?moneyVal(r):r.querySelector('.val').value.trim();const pg=r.querySelector('.pg').value.trim();const qt=r.querySelector('.qt').value.trim();if((val&&(typeof val!=='object'||Object.keys(val).length))||pg||qt){rows.push({path:r.dataset.path,kind:kind,value:val,page:pg?parseInt(pg):null,quote:qt})}});const gaps=[];document.getElementById('gaps').value.split('\\n').forEach(l=>{const t=l.trim();if(!t)return;const m=t.match(/^(\\S+)\\s*(?:\\|\\s*([^|]*)\\s*\\|\\s*([^|]*))?$/);if(m)gaps.push({pointer:m[1],reason:(m[2]||'not_disclosed').trim(),note:(m[3]||'').trim()})});const out={doc_id:document.getElementById('docid').value,annotator:document.getElementById('annotator').value,schema_version:document.getElementById('sver').value,rows:rows,gaps:gaps,notes:document.getElementById('notes').value};const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=document.getElementById('docid').value+'.fill.json';a.click()}
+function exportJSON(){const rows=[];document.querySelectorAll('.row').forEach(r=>{const kind=r.dataset.kind;let val=kind==='money'?moneyVal(r):r.querySelector('.val').value.trim();const pg=r.querySelector('.pg').value.trim();const qt=r.querySelector('.qt').value.trim();if((val&&(typeof val!=='object'||Object.keys(val).length))||pg||qt){rows.push({path:r.dataset.path,kind:kind,value:val,page:pg?parseInt(pg):null,quote:qt})}});const gaps=[];document.getElementById('gaps').value.split('\\n').forEach(l=>{const t=l.trim();if(!t)return;const m=t.match(/^(\\S+)\\s*(?:\\|\\s*([^|]*)\\s*\\|\\s*([^|]*))?$/);if(m)gaps.push({pointer:m[1],reason:(m[2]||'not_disclosed').trim(),note:(m[3]||'').trim()})});const phs=[];document.getElementById('placeholders').value.split(String.fromCharCode(10)).forEach(l=>{const t=l.trim();if(!t)return;const p=t.split('|');if(p.length>=1&&p[0].trim())phs.push({pointer:p[0].trim(),page:(p[1]||'').trim(),quote:(p.slice(2).join('|')||'').trim()})});const out={doc_id:document.getElementById('docid').value,annotator:document.getElementById('annotator').value,schema_version:document.getElementById('sver').value,rows:rows,gaps:gaps,placeholders:phs,notes:document.getElementById('notes').value};const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=document.getElementById('docid').value+'.fill.json';a.click()}
 """
 
 
@@ -484,6 +498,8 @@ def _render_form(doc_id: str, rows: list[dict]) -> str:
 
     body.append('<h2 class="section">gaps (one per line: /pointer | reason | note)</h2>')
     body.append('<textarea id="gaps" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea>')
+    body.append('<h2 class="section">placeholders (one per line: /pointer | page | quote)</h2>')
+    body.append('<textarea id="placeholders" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea>')
     body.append('<h2 class="section">notes</h2>')
     body.append('<textarea id="notes" style="width:100%;height:60px"></textarea>')
     body.append('<button onclick="exportJSON()">Export fill JSON</button>')
