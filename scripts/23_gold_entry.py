@@ -67,6 +67,54 @@ SLOTS: dict[str, int] = {
 }
 DEFAULT_SLOTS = 3
 
+# The pilot scope: EXACTLY the field list the teacher reference covers
+# (scripts/21_teacher_extract.py FIELD_SPECS), so a human and the teacher are compared on the
+# same fields. A paid annotator never sees the other ~1,700 schema leaves — a 1,700-row form is
+# unusable and inflates hrs/doc by an order of magnitude.
+PILOT_TEMPLATES: tuple[str, ...] = (
+    # offer (cover page)
+    "offer.offer_type",
+    "offer.total_issue_crore",
+    "offer.fresh_issue_crore",
+    "offer.offer_for_sale_crore",
+    "offer.total_issue_shares",
+    "offer.fresh_issue_shares",
+    "offer.offer_for_sale_shares",
+    "offer.face_value_rupees",
+    "offer.price_band_low_rupees",
+    "offer.price_band_high_rupees",
+    # use of proceeds / objects
+    "use_of_proceeds.proceeds_received",
+    "use_of_proceeds.gross_proceeds_crore",
+    "use_of_proceeds.net_proceeds_crore",
+    "use_of_proceeds.offer_expenses_crore",
+    "use_of_proceeds.items[].purpose",
+    "use_of_proceeds.items[].amount_from_proceeds",
+    "use_of_proceeds.items[].total_project_cost",
+    "offer.expense_allocation.bearer",
+    "offer.expense_allocation.basis",
+    # capital structure
+    "capital_structure.authorised_crore",
+    "capital_structure.paid_up_pre_issue_crore",
+    "capital_structure.paid_up_post_issue_crore",
+    "capital_structure.shareholder_count",
+    "capital_structure.shareholding[].holder_category",
+    "capital_structure.shareholding[].pre_issue_pct",
+    # financials
+    "financials[].consolidation_basis",
+    "financials[].years[].fiscal_year",
+    "financials[].years[].revenue_crore",
+    "financials[].years[].pat_crore",
+    "financials[].years[].net_worth_crore",
+)
+
+
+def _canon(path: str) -> str:
+    """`financials[0].years[2].revenue_crore` -> `financials[].years[].revenue_crore`."""
+    import re as _re
+
+    return _re.sub(r"\[\d+\]", "[]", path)
+
 # Sections rendered as collapsible groups, in the GUIDELINE's chapter order. Everything not
 # listed here is appended under "Other" so no field is hidden.
 SECTION_ORDER = [
@@ -371,12 +419,23 @@ def import_(fill: str) -> None:
 
 
 @app.command()
-def form(doc_id: str) -> None:
+def form(
+    doc_id: str,
+    scope: str = typer.Option("pilot", "--scope", help="pilot | full"),
+) -> None:
     """Emit a self-contained HTML entry form for one document."""
     leaves = _leaves(DRHPExtraction)
     rows = _concretize_leaves(leaves)
+    if scope == "pilot":
+        wanted = set(PILOT_TEMPLATES)
+        rows = [r for r in rows if _canon(r["path"]) in wanted]
+        missing = wanted - {_canon(r["path"]) for r in rows}
+        if missing:
+            console.print(f"[yellow]pilot templates with no schema leaf: {sorted(missing)}[/yellow]")
+    elif scope != "full":
+        raise typer.BadParameter("scope must be 'pilot' or 'full'")
     html = _render_form(doc_id, rows)
-    out = Path("data/gold") / f"{doc_id}.form.html"
+    out = Path("data/gold") / f"{doc_id}.{scope}.form.html"
     out.write_text(html)
     console.print(f"{len(rows)} rows -> {out}")
 
@@ -454,13 +513,169 @@ h2.section{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #333;padding
 .money label{font-size:10px;color:#777;display:flex;flex-direction:column;gap:1px}
 button{margin-top:10px;padding:7px 16px;cursor:pointer}
 .hidden{display:none}
+.badge{background:#e6f6ea;color:#0a7d32;border:1px solid #b6e2c3;border-radius:10px;padding:1px 8px;font-weight:700}
+.saved{font-size:11px;color:#888}
+.row.gaprow{background:#fff8e6;border-color:#e6d08a}
+.row .gapwrap{font-size:11px;color:#8a6d00;margin-top:5px}
+.hint{font-size:12px;color:#555;background:#f4f7ff;border-left:3px solid #b9c8ff;padding:6px 10px;border-radius:0 4px 4px 0}
 </style>"""
 
-_JS = """
-function tally(){let n=0;document.querySelectorAll('.row').forEach(r=>{const v=r.querySelector('.val');const anyVal=v&&v.tagName==='DIV'?r.querySelector('input'):v;if(anyVal&&anyVal.value.trim())n++});document.getElementById('n').textContent=n}
-function filter(){const q=document.getElementById('fq').value.toLowerCase();document.querySelectorAll('.row').forEach(r=>{const t=r.querySelector('.p').textContent.toLowerCase();r.classList.toggle('hidden',!t.includes(q));const sec=r.closest('div[id^=sec-]');})}
-function moneyVal(row){const o={};row.querySelectorAll('.money input,.money select').forEach(e=>{if(e.value.trim())o[e.dataset.k]=e.value.trim()});return o}
-function exportJSON(){const rows=[];document.querySelectorAll('.row').forEach(r=>{const kind=r.dataset.kind;let val=kind==='money'?moneyVal(r):r.querySelector('.val').value.trim();const pg=r.querySelector('.pg').value.trim();const qt=r.querySelector('.qt').value.trim();if((val&&(typeof val!=='object'||Object.keys(val).length))||pg||qt){rows.push({path:r.dataset.path,kind:kind,value:val,page:pg?parseInt(pg):null,quote:qt})}});const gaps=[];document.getElementById('gaps').value.split('\\n').forEach(l=>{const t=l.trim();if(!t)return;const m=t.match(/^(\\S+)\\s*(?:\\|\\s*([^|]*)\\s*\\|\\s*([^|]*))?$/);if(m)gaps.push({pointer:m[1],reason:(m[2]||'not_disclosed').trim(),note:(m[3]||'').trim()})});const phs=[];document.getElementById('placeholders').value.split(String.fromCharCode(10)).forEach(l=>{const t=l.trim();if(!t)return;const p=t.split('|');if(p.length>=1&&p[0].trim())phs.push({pointer:p[0].trim(),page:(p[1]||'').trim(),quote:(p.slice(2).join('|')||'').trim()})});const out={doc_id:document.getElementById('docid').value,annotator:document.getElementById('annotator').value,schema_version:document.getElementById('sver').value,rows:rows,gaps:gaps,placeholders:phs,notes:document.getElementById('notes').value};const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=document.getElementById('docid').value+'.fill.json';a.click()}
+_JS = r"""
+function moneyVal(row){
+  const o={};
+  row.querySelectorAll('.money input,.money select').forEach(e=>{if(e.value.trim())o[e.dataset.k]=e.value.trim();});
+  return o;
+}
+function rowVal(row){
+  const k=row.dataset.kind;
+  if(k==='money') return moneyVal(row);
+  const v=row.querySelector('.val');
+  return v?v.value.trim():'';
+}
+function rowHas(row){
+  const k=row.dataset.kind;
+  if(k==='money'){if(Object.keys(moneyVal(row)).length)return true;}
+  else{const v=row.querySelector('.val');if(v&&v.value.trim())return true;}
+  return !!(row.querySelector('.pg').value.trim()||row.querySelector('.qt').value.trim());
+}
+function syncRow(row){
+  if(!row)return;
+  const chk=row.querySelector('.gapchk');
+  const gap=!!(chk&&chk.checked);
+  row.dataset.state=gap?'gap':(rowHas(row)?'filled':'');
+  row.classList.toggle('gaprow',gap);
+}
+function tally(){
+  let f=0,g=0,u=0;
+  document.querySelectorAll('.row').forEach(r=>{
+    syncRow(r);
+    const s=r.dataset.state;
+    if(s==='gap')g++;else if(s==='filled')f++;else u++;
+  });
+  document.getElementById('n').textContent=f;
+  document.getElementById('g').textContent=g;
+  document.getElementById('u').textContent=u;
+  document.getElementById('donebadge').style.display=u===0?'inline-block':'none';
+}
+let _tt=null;
+function scheduleTally(){clearTimeout(_tt);_tt=setTimeout(tally,120);}
+let _st=null;
+function save(){
+  clearTimeout(_st);
+  _st=setTimeout(()=>{
+    try{
+      localStorage.setItem(KEY,JSON.stringify(collectState()));
+      document.getElementById('saved').textContent='saved '+new Date().toLocaleTimeString();
+    }catch(e){document.getElementById('saved').textContent='autosave failed';}
+  },500);
+}
+function collectState(){
+  const rows={};
+  document.querySelectorAll('.row').forEach(r=>{
+    const k=r.dataset.kind;
+    const o={gap:!!(r.querySelector('.gapchk')&&r.querySelector('.gapchk').checked),
+             page:r.querySelector('.pg').value.trim(),
+             quote:r.querySelector('.qt').value.trim()};
+    if(k==='money'){o.money=moneyVal(r);}
+    else{const v=r.querySelector('.val');o.value=v?v.value.trim():'';}
+    rows[r.dataset.path]=o;
+  });
+  return {docid:DOCID,annotator:document.getElementById('annotator').value,
+          notes:document.getElementById('notes').value,
+          gapsText:document.getElementById('gaps').value,
+          phText:document.getElementById('placeholders').value,
+          rows:rows,ts:Date.now()};
+}
+function hydrate(){
+  let st;
+  try{const raw=localStorage.getItem(KEY);if(!raw)return;st=JSON.parse(raw);}catch(e){return;}
+  if(st.annotator)document.getElementById('annotator').value=st.annotator;
+  document.getElementById('notes').value=st.notes||'';
+  document.getElementById('gaps').value=st.gapsText||'';
+  document.getElementById('placeholders').value=st.phText||'';
+  document.querySelectorAll('.row').forEach(r=>{
+    const s=(st.rows||{})[r.dataset.path];if(!s)return;
+    if(s.page)r.querySelector('.pg').value=s.page;
+    if(s.quote)r.querySelector('.qt').value=s.quote;
+    if(r.dataset.kind==='money'){
+      if(s.money)r.querySelectorAll('.money input,.money select').forEach(e=>{
+        if(s.money[e.dataset.k]!=null)e.value=s.money[e.dataset.k];
+      });
+    }else{
+      const v=r.querySelector('.val');if(v&&s.value!=null)v.value=s.value;
+    }
+    const c=r.querySelector('.gapchk');if(c&&s.gap)c.checked=true;
+  });
+  tally();
+  document.getElementById('saved').textContent='restored draft';
+}
+function filter(){
+  const q=document.getElementById('fq').value.toLowerCase();
+  document.querySelectorAll('.row').forEach(r=>{
+    const t=r.querySelector('.p').textContent.toLowerCase();
+    r.classList.toggle('hidden',!t.includes(q));
+  });
+}
+function searchPages(){
+  const q=document.getElementById('sq').value.toLowerCase();
+  document.querySelectorAll('.page').forEach(p=>{
+    p.style.display=p.textContent.toLowerCase().includes(q)?'':'none';
+  });
+}
+function ptr(p){return p.replace(/\[(\d+)\]/g,'.$1').split('.').join('/');}
+function exportJSON(){
+  const rows=[],gaps=[];
+  document.querySelectorAll('.row').forEach(r=>{
+    syncRow(r);
+    const kind=r.dataset.kind,path=r.dataset.path;
+    const pg=r.querySelector('.pg').value.trim(),qt=r.querySelector('.qt').value.trim();
+    if(r.dataset.state==='gap'){
+      gaps.push({pointer:'/'+ptr(path),reason:'not_disclosed',note:''});
+      return;
+    }
+    let val=kind==='money'?moneyVal(r):(r.querySelector('.val')?r.querySelector('.val').value.trim():'');
+    if((val&&(typeof val!=='object'||Object.keys(val).length))||pg||qt){
+      rows.push({path:path,kind:kind,value:val,page:pg?parseInt(pg):null,quote:qt});
+    }
+  });
+  document.getElementById('gaps').value.split('\n').forEach(l=>{
+    const t=l.trim();if(!t)return;
+    const m=t.match(/^(\S+)\s*(?:\|\s*([^|]*)\s*\|\s*([^|]*))?$/);
+    if(m)gaps.push({pointer:m[1],reason:(m[2]||'not_disclosed').trim(),note:(m[3]||'').trim()});
+  });
+  const phs=[];
+  document.getElementById('placeholders').value.split('\n').forEach(l=>{
+    const t=l.trim();if(!t)return;
+    const p=t.split('|');
+    if(p.length>=1&&p[0].trim())phs.push({pointer:p[0].trim(),page:(p[1]||'').trim(),quote:(p.slice(2).join('|')||'').trim()});
+  });
+  const u=parseInt(document.getElementById('u').textContent||'0');
+  if(u>0 && !confirm(u+' rows are still untouched (neither filled nor marked as a gap). Export anyway?'))return;
+  const out={doc_id:DOCID,annotator:document.getElementById('annotator').value,
+             schema_version:document.getElementById('sver').value,
+             rows:rows,gaps:gaps,placeholders:phs,
+             notes:document.getElementById('notes').value};
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=DOCID+'.fill.json';a.click();
+}
+function clearDraft(){
+  if(!confirm('Clear the saved draft for this document? The form will reset on reload.'))return;
+  try{localStorage.removeItem(KEY);}catch(e){}
+  location.reload();
+}
+document.addEventListener('DOMContentLoaded',()=>{hydrate();});
+document.addEventListener('input',e=>{
+  const r=e.target.closest&&e.target.closest('.row');
+  if(r)syncRow(r);
+  scheduleTally();save();
+});
+document.addEventListener('change',e=>{
+  const r=e.target.closest&&e.target.closest('.row');
+  if(r)syncRow(r);
+  tally();save();
+});
 """
 
 
@@ -483,9 +698,12 @@ def _render_form(doc_id: str, rows: list[dict]) -> str:
     body = [
         f'<h1>Gold label — {_esc(doc_id)}</h1>',
         f'<p>Schema v{GOLD_SCHEMA_VERSION} · PDF <a href="file://{pdf}">{Path(pdf).name}</a></p>',
-        '<div id="tally">rows filled: <b id="n">0</b> · '
+        '<div id="tally">filled <b id="n">0</b> · gaps <b id="g">0</b> · '
+        'untouched <b id="u">0</b> '
+        '<span id="donebadge" class="badge" style="display:none">✔ complete</span> · '
         '<input id="fq" placeholder="filter fields..." oninput="filter()"> · '
-        'annotator <input id="annotator" style="width:140px" value="human"> · '
+        'annotator <input id="annotator" style="width:120px" value="human"> '
+        '<span id="saved" class="saved"></span>'
         '<input id="docid" type="hidden" value="' + _esc(doc_id) + '">' +
         '<input id="sver" type="hidden" value="' + GOLD_SCHEMA_VERSION + '"></div>',
     ]
@@ -496,13 +714,17 @@ def _render_form(doc_id: str, rows: list[dict]) -> str:
             body.append(_render_row(r))
         body.append("</div>")
 
-    body.append('<h2 class="section">gaps (one per line: /pointer | reason | note)</h2>')
+    body.append('<h2 class="section">additional gaps (one per line: /pointer | reason | note) — prefer the per-field checkbox</h2>')
     body.append('<textarea id="gaps" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea>')
     body.append('<h2 class="section">placeholders (one per line: /pointer | page | quote)</h2>')
     body.append('<textarea id="placeholders" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea>')
     body.append('<h2 class="section">notes</h2>')
     body.append('<textarea id="notes" style="width:100%;height:60px"></textarea>')
-    body.append('<button onclick="exportJSON()">Export fill JSON</button>')
+    body.append('<p class="hint">Mark a row <b>“document does not disclose”</b> instead of guessing. '
+                'Every filled row needs a page + a verbatim quote. Draft autosaves to this browser; '
+                'export the JSON when complete.</p>')
+    body.append('<button onclick="exportJSON()">Export fill JSON</button> '
+                '<button onclick="clearDraft()">Clear saved draft</button>')
 
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>gold {_esc(doc_id)}</title>
@@ -512,7 +734,9 @@ def _render_form(doc_id: str, rows: list[dict]) -> str:
 <div id="form">{''.join(body)}</div>
 </div>
 <script>
-function searchPages(){{const q=document.getElementById('sq').value.toLowerCase();document.querySelectorAll('.page').forEach(p=>{{p.style.display=p.textContent.toLowerCase().includes(q)?'':'none'}})}}{_JS}
+const DOCID={json.dumps(doc_id)};
+const KEY='gold-fill-'+DOCID;
+{_JS}
 </script></body></html>"""
 
 
@@ -547,6 +771,8 @@ def _render_row(r: dict) -> str:
         f'<div class="d">{d}</div>'
         f'<div>{val_html} <input class="pg" placeholder="page"> </div>'
         f'<input class="qt" placeholder="verbatim quote (≤400 chars)">'
+        f'<div class="gapwrap"><label><input type="checkbox" class="gapchk"> '
+        f'document does not disclose → record gap</label></div>'
         "</div>"
     )
 
