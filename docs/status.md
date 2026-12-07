@@ -1,14 +1,20 @@
 # Status — read this first
 
-Last updated: **2026-11-30**, session 10 (closed). Next session: **verify the teacher packs** for the
-5 pilot docs, then **amend the roadmap for Option C**.
+Last updated: **2026-12-07**, session 11 (closed). Next session (~2026-12-08): **run the O25
+annotation pilot** — recruit 2 CA article assistants, generate `--scope pilot` forms, label
+**blind**, then measure teacher-vs-human precision and recall. Then **read the 2/3 tier** (106
+candidates) and **re-check the 3-model panel**.
 
 This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` holds the *why*
-(D1–D32), this file holds *where we are and what is next*.
+(D1–D33), this file holds *where we are and what is next*.
 
-**Read order:** this file → `AGENTS.md` → `docs/p3/GATE-verdict-4-2026-11-30.md` →
-`docs/p3/FINDINGS-offer-expenses-adjudication-2026-11-30.md` →
-`docs/p3/FINDINGS-gate4-unanimous-2026-11-30.md` → `docs/gold/GUIDELINE.md`.
+**Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3 D33 + §4 O25 →
+`docs/gold/GUIDELINE.md` (§11 worked examples) → `docs/gold/FINDINGS-teacher-verify-2026-12-07.md`.
+
+**Tools are ready for the pilot:** `python scripts/23_gold_entry.py form <doc_id>` emits the
+78-row blind form (autosaves in-browser); `python scripts/23_gold_entry.py import <fill.json>`
+reconstructs, validates, and writes the label. Pilot forms for all 5 docs are already generated
+under `data/gold/*.pilot.form.html`.
 
 ## How to use this file
 
@@ -19,10 +25,10 @@ This is the resumption point. `AGENTS.md` holds the rules, `docs/roadmap.md` hol
 
 # Where we are
 
-**One line:** the schema is at **v0.11.0**, gate 4 ran cleanly and **failed on the merits**
-(137 candidates), and the **gold-set question was settled by a scope decision** — Option C:
-frontier teacher labels are the *reference*, a human spot-check bounds the *teacher's* error rate.
-The 100-document human gold set is **abandoned as infeasible for a solo spare-time project**.
+**One line:** the gold-set question is now **written down** (D33 in the roadmap, AGENTS.md rule 2
+rewritten), and the **teacher packs for all 5 pilot docs are extracted and agent-verified**:
+173 rows, 0 wrong values, 173/173 verbatim quotes — but with systematic **recall** gaps the human
+spot-check must confirm.
 
 ## The state of each piece
 
@@ -34,60 +40,65 @@ The 100-document human gold set is **abandoned as infeasible for a solo spare-ti
 | Panel calibration (O23) | **CALIBRATED** (directed questions) — unchanged this session |
 | D28 gate | **run 4×: FAIL → FAIL → VOID → FAIL (137 candidates)** |
 | Gate measurement | concept Jaccard J≥0.35, pinned; convergence re-pre-registered to ≥2/3 |
-| Gold set (P3) | **Option C adopted.** Contract + guideline + teacher/verify scaffolding built. 0 labels — by design, not by stall |
+| Gold set (P3) | **D33 adopted and written.** Reference = teacher-produced; human spot-check bounds teacher error. 0 human labels — by design |
+| Teacher packs (5 pilot) | **extracted + agent-verified.** 173 rows, 0 wrong values, 173/173 verbatim; recall gaps named |
 | Baselines (P3) | 0 of 4. Not started |
 | P4–P7 | 0% |
 
 ## What this session produced
 
-| version | what | source |
-|---|---|---|
-| **v0.10.0** | `Offer.expense_allocation` — **reverses a gate-1 rejection** on new grounds (8 docs) | offer-expenses adjudication |
-| **v0.11.0** | `CapitalStructure.issued_capital_history` (4 docs) + `UseOfProceedsItem.debt_repayment_loans` (3 docs) | gate-4 unanimous tier, verified by reading |
+| what | result |
+|---|---|
+| **D33 written into roadmap** | replaces D6's 100-doc gold premise; amends D20/D23/D25/D31 + §10 + K2/K6; AGENTS.md rule 2 rewritten |
+| **Teacher-pack verification (agent pass)** | 173 rows, 0/173 wrong, 173/173 verbatim; recall: `net_worth_crore` 0/5, `shareholding[]` partial/absent 3/5, `consolidation_basis` 4/5 |
+| **le-travenues financials** | 0 rows is correct — summary pages 77–79 blank in the source PDF (no text, no images) |
+| **O25 opened + Stage-0 tooling** | paid CA-intern annotation pilot proposed; `23_gold_entry.py` now autosaves/resumes (localStorage), has a per-field "does not disclose → gap" control, a filled/gaps/untouched progress state, and `--scope pilot` (78 rows, the exact teacher field list) instead of the 1,729-row full form. New `tests/test_gold_entry.py`; 184 tests |
+| **GUIDELINE §11** | one worked example per trap class, from le-travenues; plus the gap path round-trips through `import` → `validate_gold_label` |
 
-**Gate 4** (pre-registration v6): 294/294 calls, 0 errors, **$57.08** (cap $75), Pine Labs 5/5,
-**0/294 axis-broken**. Result: **137 candidates at ≥2/3, of which 31 unanimous (3/3)**. FAIL on
-D28's "zero forced changes" — but candidates are unverified leads, not forced changes.
+## The four things a fresh session must know
 
-## The three things a fresh session must know
+### 1. Option C is now D33 — the rule and the practice agree
 
-### 1. The gold-set question is settled — do not re-litigate, but the paper trail is incomplete
+D6 and AGENTS.md rule 2 no longer say "100 human documents / gold is human-produced". D33 says the
+reference is a **frontier teacher's extraction**, and a **human spot-check** measures the teacher's
+error rate (precision and recall), disclosed alongside every agreement number. The published claim
+is "student agrees with frontier teacher X%; teacher error ≈ Y% (human-verified on n)" — **weaker
+than measured correctness**, and every card/blog/paper must say so.
 
-The blocker was real: 100 human-annotated DRHPs is 300–400 hours, which a solo spare-time project
-cannot fund, and **no existing dataset fits** (searched 2026-11-30: the Indian DRHP corpora are raw
-OCR text or IPO-rating classification, mostly `cc-by-nc-sa` and several sourced from Chittorgarh,
-which D4 excludes; FinQA/DocFinQA are US EDGAR).
+### 2. The teacher's precision is near-ceiling; recall is the weak side
 
-**Option C adopted:** teacher labels are the reference; human spot-check on a sample **measures the
-teacher's error rate**, which is disclosed alongside agreement. The published claim becomes
-"student agrees with frontier teacher X%; teacher error ≈ Y% (human-verified on n)".
+Agent pass over 173 rows: **0 wrong values, 173/173 verbatim quotes**, and the two demo-era
+systematic errors (`offer_type`→composition, `proceeds_received`→sentence) did **not** recur. But
+`net_worth_crore` was omitted in **0/5** docs, `shareholding[]` is partial/absent in 3/5, and
+`consolidation_basis` is missing for bajaj. The human spot-check must confirm precision and settle
+whether the recall gaps are teacher error (report it) or field-list gaps (patch the instrument in
+`scripts/21_teacher_extract.py`).
 
-**The amendment is NOT yet written.** `roadmap.md` D6 and `AGENTS.md` rule 2 still say
-"100 human documents / gold is human-produced". **Writing that amendment deliberately is next
-session's first substantive task** — the decision is made, the record is not.
+### 3. The binding step is still the human spot-check — not done
 
-### 2. Gate 4's 2/3 tier (106 candidates) is unread
+The packs are rendered (`data/gold/*.form.html`). The agent pass is *preliminary*; the disclosed
+error rate comes from a human reading the packs and marking rows (which also yields the hrs/doc
+baseline). That is the first open item.
 
-Pre-registration v6 §3 makes the 2–3 family tier a **reading obligation, not a discard pile**.
-106 candidates were never read. Any v1.0.0 freeze must state that this tier was reviewed.
+### 4. A paid blind human pilot may replace the estimate — O25
 
-### 3. The 3-model panel is still provisional — the re-check is now possible
-
-v6 §2 dropped `gpt-6.2-astra` on **text-clustered** coverage, the measure shown one step earlier to
-be biased against exactly that model. Gate 4 is the concept-clustered run that the re-check needed.
-It has not been done. No release claim may cite panel size as validated.
+Proposed 2026-12-07: 2 CA article assistants label the 5 pilot docs **blind** through
+`scripts/23_gold_entry.py`. That turns the teacher-error estimate into a **measured** number and
+makes IAA real. It is cheap enough to just run (~$75–120 for the decision pilot). **The rule that
+keeps it valid:** annotation never sees teacher output; disagreements are adjudicated blind. If
+hrs/doc is affordable, a full 100-doc human set supersedes D33 and the claim becomes *measured
+correctness*; if not, the pilot becomes a gold calibration anchor and D33 stands with a measured
+Y. Stage 0 (tooling + guideline) is done; the pilot is not run and no vendor is engaged yet.
 
 ## Next actions, in order
 
-1. **Verify the teacher packs.** Run the four-section extraction on all 5 pilot docs
-   (`python scripts/21_teacher_extract.py <doc_id> --sections offer,objects,capital,financials`,
-   ≈ $1–2 total), then `scripts/22_verify_report.py` and mark each row. This produces the teacher
-   error rate that Option C's claim rests on, and the hrs/doc baseline.
-2. **Amend the roadmap for Option C** — a new decision (D33) replacing D6's 100-doc gold premise and
-   amending AGENTS.md rule 2's wording, so the rule and the practice stop disagreeing.
-3. **Read the 2/3 tier** (106 candidates) before accepting any PASS.
-4. **Re-check the 3-model panel** against the concept-clustered gate-4 data.
-5. **Then** consider freezing v1.0.0.
+1. **Run the O25 annotation pilot** — recruit 2 CA article assistants, generate the
+   `--scope pilot` forms for all 5 docs (`python scripts/23_gold_entry.py form <doc_id>`), have them
+   label **blind**, then `import` each export and measure teacher-vs-human precision and recall.
+   This supersedes the old "spot-check the packs" step: same 5 docs, but against real human labels.
+2. **Read the 2/3 tier** (106 candidates) before accepting any PASS (v6 §3 reading obligation).
+3. **Re-check the 3-model panel** against the concept-clustered gate-4 data.
+4. **Then** consider freezing v1.0.0.
 
 ## Traps already paid for — do not re-learn
 
@@ -145,8 +156,83 @@ It has not been done. No release claim may cite panel size as validated.
 
 
 ---
-
 # Session log (newest first)
+
+## Session 11 — 2026-12-07 (D33 written; teacher packs agent-verified)
+
+**Goal:** verify the teacher packs on the 5 pilot docs, then write the Option-C amendment (D33).
+
+**Done**
+- **Recovered an unlogged 2026-12-01 session's work.** The four-section teacher extraction
+  (`claude-fable-5.2`) had already run on all 5 pilot docs and the verify packs were rendered to
+  `data/gold/*.form.html`. 173 rows total (bajaj 32, belstar 39, waaree 40, bazaar 39,
+  le-travenues 23).
+- **Completed the one missing piece: le-travenues `financials`.** Re-ran the section; it returned
+  **0 extractions — correctly.** The source PDF has no text and no images on pp 77–79 (the summary
+  pages are blank but for page numbers); the parsed tables there are empty. Recorded, not chased.
+- **Agent verification of all 173 rows** against parsed page text + tables (and PyMuPDF where the
+  parse looked thin): **0/173 wrong values, 173/173 verbatim quotes.** The demo's two systematic
+  errors did not recur on the typed field list (`offer_type` = book_built_100 5/5; `proceeds_received`
+  = boolean 5/5). **Recall gaps named:** `net_worth_crore` omitted 0/5; `shareholding[]` partial/absent
+  3/5; `consolidation_basis` 4/5. `docs/gold/FINDINGS-teacher-verify-2026-12-07.md`.
+- **Wrote D33 into the roadmap** (decisions table + change log) and **rewrote AGENTS.md rule 2** so
+  the rule and the practice agree: reference = teacher-produced; human spot-check bounds teacher
+  error; disclosure "teacher error ≈ Y% (human-verified on n)" travels with every metric. Amended
+  D6/D20/D23/D25/D31 + §10 non-negotiable + K2/K6.
+
+**Got wrong / flagged**
+1. **Almost false-flagged bazaar's financials.** Its consolidated (Dec 2023) vs standalone (4
+   periods) split looked like a teacher error until I read the balance-sheet column headers
+   ("December 31, 2023 (Consolidated)" vs "(Standalone)"). *Lesson: check column headers, not just
+   cells — a quote-vs-value check alone would have flagged a correct extraction.*
+2. **Spent one paid call re-running le-travenues financials before reading the source.** The empty
+   run dirs from 2026-12-01 were the clue that the section returns nothing; I should have read the
+   PDF pages first. Cheap (~cents), but the order was backwards.
+
+**Open / next**
+- Human spot-check over `data/gold/*.form.html` → the binding teacher error rate + hrs/doc.
+- Read the 2/3 tier (106 candidates). Re-check the 3-model panel. Then consider v1.0.0.
+
+
+## Session 11 (cont.) — 2026-12-07 (O25: paid blind annotation pilot; Stage-0 tooling)
+
+**Goal:** respond to the human's proposal to hire CA interns for a real human-labelled set.
+
+**Done**
+- **Opened O25** in `docs/roadmap.md` and amended D33's note: a paid blind human pilot may turn
+  the teacher-error *estimate* into a *measurement*, and may supersede D33 if a full set is
+  affordable. D33 stands as the fallback until the pilot reports — the pilot is cheap enough
+  (~$75–120) to decide empirically rather than by argument.
+- **Hardened `scripts/23_gold_entry.py` for a paid outsider** (Stage 0): localStorage autosave /
+  resume; a per-field "document does not disclose → record gap" checkbox; filled/gaps/untouched
+  progress with a complete badge and confirm-before-export on untouched rows; and `--scope pilot`
+  (default) which emits the **78-row** form for the exact 30-field teacher list instead of the
+  **1,729-row** full schema.
+- **Verified the whole path:** generated a pilot form, extracted its JS and `node --check`-ed it
+  (OK); round-tripped a fill JSON with per-field gaps through `import` → `validate_gold_label`
+  (OK, gaps land on the right pointers). New `tests/test_gold_entry.py` (5 tests) pins the
+  browser↔Python pointer contract and fails if any pilot template stops resolving to a real leaf.
+  **184 tests pass, ruff clean.**
+- **`docs/gold/GUIDELINE.md` §11**: one worked example per trap class, from le-travenues
+  (`offer_type`, `proceeds_received`, `[●]`, Money→crore, item amount vs project cost, blank
+  financials → gap). Two rules stated: absent-from-reference ≠ absent-from-document; a real
+  quote can still back a wrong value.
+
+**Got wrong / flagged**
+1. **First attempt emitted a 1,729-row form.** The schema-wide form is unusable by a human and
+   would have inflated hrs/doc ~20×, destroying the very measurement the pilot exists to make.
+   Caught by generating one and counting rows. *Lesson: generate the artifact and look at its
+   size before handing it to anyone.*
+2. **Second attempt (group filter) was still 1,033 rows** because `capital_structure` and
+   `financials` carry many slots. Fixed by filtering to the explicit 30-field teacher template
+   list, not by section group.
+3. **`rm -f data/gold/*.form.html` also deleted the new `*.pilot.form.html` files** — the glob
+   matched the longer name too. Regenerated immediately (forms are derived artifacts), but
+   the lesson is that `*.form.html` does not mean "only the unscoped form".
+
+**Open / next**
+- Run the O25 pilot (recruit 2 annotators, blind, `--scope pilot`), then `import` and measure.
+- Read the 2/3 tier (106). Re-check the 3-model panel. Then consider v1.0.0.
 
 ## Session 10 — 2026-11-30 (gate 4 FAIL, v0.10.0/v0.11.0, and the gold-set decision)
 

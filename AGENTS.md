@@ -31,8 +31,11 @@ Not a chatbot. Not a RAG app. Schema extraction is the product (D7).
 
 1. **Eval-first (D6).** No checkpoint ships without running the frozen harness. Every
    result is recorded with its schema version, git SHA, config hash, and exact command.
-2. **Gold labels are human-produced.** Never derive the gold set from teacher-model
-   output. That makes the evaluation circular and invalidates the release.
+2. **Reference labels are teacher-produced, and that provenance is disclosed (D33).**
+   The reference standard is a frontier teacher's extraction, not human gold. A human
+   spot-check on a sample measures the teacher's error rate, which is reported with every
+   agreement metric. Never re-derive the reference from the student's own output — that is
+   the circularity this rule exists to prevent.
 3. **Test set is frozen.** `train ≤ 2023-12-31`, `dev = 2024 H1`, `test = 2024-07-01 →
    2025-12-31`. Evaluate test **once** per release candidate. Never tune against it.
 4. **Schema is versioned.** Changing the schema invalidates comparisons. Bump the

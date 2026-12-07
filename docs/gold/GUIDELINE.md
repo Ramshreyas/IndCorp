@@ -1,18 +1,24 @@
-# Gold-set annotation guideline
+# Reference-label guideline (teacher extraction + human spot-check)
 
-Version 0.1 (2026-11-30). Applies to schema **v0.11.0** (`docs/schema/v0.11/drhp.py`).
+Version 0.2 (2026-12-07). Applies to schema **v0.11.0** (`docs/schema/v0.11/drhp.py`).
+**Amended by D33:** the reference standard is a frontier teacher's extraction, not human gold;
+a human spot-check measures the teacher's error rate. The field-semantics rules below (§3–§9)
+govern both the teacher prompt and the human who checks the teacher.
 
 ## 1. What you are producing
 
-One **gold label** per document: a `DRHPExtraction` payload (the schema) in which every field
-you fill carries an `evidence` entry — a page, a span, and a **verbatim quote** from the source
-PDF. The label is wrapped in `GoldLabel` (`src/indcorp/eval/gold.py`), which records the
-annotator id, the timestamp, and the schema version.
+One **reference label** per document: a `DRHPExtraction` payload (the schema) in which every
+filled field carries an `evidence` entry — a page, a span, and a **verbatim quote** from the
+source PDF. It is produced by the teacher (`scripts/21_teacher_extract.py`), then spot-checked
+by a human against the verify pack (`scripts/22_verify_report.py`). The label is wrapped in
+`GoldLabel` (`src/indcorp/eval/gold.py`), which records the producer id, the timestamp, and the
+schema version.
 
 The rules that govern you, from `AGENTS.md`, are non-negotiable:
 
-1. **Gold labels are human-produced.** You never copy a teacher model's output into the gold
-   set. The gold set is the thing models are graded against; it must be independent of them.
+1. **Reference labels are teacher-produced, and that provenance is disclosed (D33).** Never
+   present teacher output as human gold, and never re-derive the reference from the student's
+   own output — that is the circularity this rule prevents.
 2. **Provenance is mandatory.** Every extracted leaf gets an `evidence` entry with a verbatim
    `quote`. A span with no quote is worthless.
 3. **Absent ≠ null.** A field the document does not disclose goes in `disclosure_gaps`, never
@@ -20,6 +26,12 @@ The rules that govern you, from `AGENTS.md`, are non-negotiable:
    something the filing does not state.
 
 ## 2. Workflow
+
+Two passes, one label. **(a) Teacher pass:** `scripts/21_teacher_extract.py` fills the fixed
+field list per section; its output is the reference, not gold. **(b) Human spot-check:** read
+the verify pack (`scripts/22_verify_report.py`) and mark each row ✓/✗; this measures the
+teacher's error rate (precision **and** recall). When a human *corrects* a row, the filling
+rules below apply.
 
 1. Open the parsed document (`data/parsed/<doc_id>/document.md` and the page-text in
    `document.json`). The PDF is the authority; the parse is a convenience, not a substitute.
@@ -130,11 +142,39 @@ Two distinct histories, do not conflate them:
 - `missing_evidence` lists every leaf you filled but did not evidence. It is advisory in the
   validator but mandatory in practice — clear it before "done".
 
-## 10. IAA and time
+## 10. Error rate and time
 
-- The pilot is **5 documents**. Time yourself: record wall-clock hours per document, split
-  into reading, filling, and evidence-checking.
-- IAA: a **20-document overlap** subset is double-annotated by a second human. Disagreement is
-  adjudicated; the measure is field-level agreement (exact match on amounts, span IoU on
-  evidence). This validates both the guideline and the gold set before the full 100.
-- If the pilot shows >~2× the roadmap's estimate, stop and reconsider scope (kill criterion K2).
+- The pilot is **5 documents**. Time the *human spot-check*: record wall-clock hours per
+  document (this is the hrs/doc baseline the Option-C claim rests on).
+- The teacher's **error rate** is measured on the spot-check sample: precision = flagged /
+  extracted rows, recall = fields the document discloses but the teacher omitted. Report both
+  with every agreement metric (D33).
+- No 20-document human double-annotation: that was the old gold-set plan, abandoned by D33.
+  The only agreement that matters is human-vs-teacher on the spot-check sample.
+- If the human spot-check shows the teacher error is material, reconsider the reference
+  strategy (kill criterion K2, re-read under D33).
+
+## 11. Worked examples — one per trap class
+
+Every row below is from `le-travenues-technology-limited_2024-02-15_drhp_v1` and was checked
+against the source this session. Copy the *shape* of the answer, not the value.
+
+| field | document prints | correct entry | trap |
+|---|---|---|---|
+| `offer.offer_type` | p1 "100% Book Building Offer" | `book_built_100` | This is the **book-building method**, NOT the fresh-vs-OFS composition. The demo teacher answered "Fresh Issue + OFS" — wrong field meaning. |
+| `use_of_proceeds.proceeds_received` | p135 "comprises a Fresh Issue … and an Offer for Sale" | `true` (boolean) | A **boolean**: the Company receives proceeds because there is a fresh issue. `false` only for a pure OFS. Never paste a sentence. |
+| `offer.total_issue_crore` | p3 "AGGREGATING TO ₹ [●] MILLION" | leave default, record a `Placeholder` | `[●]` is not a number. Never type `0` or a guess; record the placeholder pointer. |
+| `capital_structure.authorised_crore` | p88 "501,600,000 Equity Shares of face value of ₹ 1 each \| 501,600,000" | `Money(source_value=501600000, source_unit=whole, value_crore=50.16)` | The printed 501,600,000 is the **aggregate at face value, in rupees** — canonicalise to crore (÷ 10,000,000), keep the printed value in `source_*`. |
+| `capital_structure.shareholder_count` | p118 "2,716 holders" | `2716` | Strip the thousands comma; integer, not text. |
+| `use_of_proceeds.items[0].amount_from_proceeds` | p137 "up to ₹ 450.00 million … of our Net Proceeds" | `Money(source_value=450.0, source_unit=million, value_crore=45.0)` | The item amount is **from proceeds**, not the project cost. Keep `total_project_cost` separate. |
+| `financials[].years[].net_worth_crore` | le-travenues summary pp 77–79 are **blank** | leave `financials` empty and record a `DisclosureGap` for `NOT_DISCLOSED` | This document genuinely does not disclose a summary financial table (verified: no text, no images on pp 77–79). A gap is correct; an invented number is not. |
+
+**Two rules the table encodes**
+
+1. **Absent from the reference is not absent from the document.** The teacher omitted
+   `net_worth_crore` on all five pilot docs even when a balance sheet was present. A human
+   must check the document, not the teacher, for what exists.
+2. **A real quote can still back a wrong value.** `offer_type` had a real quote and a wrong
+   value. The check is "does this quote support a value that means what the *field* means",
+   not "is this quote in the document".
+
