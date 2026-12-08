@@ -127,6 +127,9 @@ self-explaining annotator dossier, a PR-based submission path, and the 30-doc se
   `verify30` re-checks the pin against the manifest (0 bad).
 - **`.gitignore`**: `dossier/` ignored (working UI + a PDF copy — raw data); `gold/` kept
   (annotations are source, not raw data).
+- **`dossier --annotator <id> --zip`** (follow-up, same session): pre-fills the annotator id in
+  the form (no freehand typos across 30+ files) and emits a flat `<doc_id>__<annotator>.zip`
+  (index.html + source.pdf) for one-click Drive distribution.
 - Repo confirmed on GitHub: `origin → github.com/Ramshreyas/IndCorp.git` (public), `gh` authed as
   Ramshreyas with `repo` scope. 184 tests pass; all three scripts ruff-clean.
 

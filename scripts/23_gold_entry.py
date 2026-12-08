@@ -23,6 +23,7 @@ import re
 import shutil
 import sys
 import typing
+import zipfile
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -509,6 +510,8 @@ def form(
 def dossier(
     doc_id: str,
     scope: str = typer.Option("pilot", "--scope", help="pilot | full"),
+    annotator: str = typer.Option("", "--annotator", help="pre-fill the annotator id (e.g. ca1)"),
+    zip_it: typing.Annotated[bool, typer.Option("--zip", help="also emit a .zip for distribution")] = False,
 ) -> None:
     """Emit a self-contained per-document dossier: `dossier/<doc_id>/index.html` + `source.pdf`.
 
@@ -536,11 +539,18 @@ def dossier(
 
     outdir = REPO / "dossier" / doc_id
     outdir.mkdir(parents=True, exist_ok=True)
-    html = _render_dossier(doc_id, rows, pages, tables, sections)
+    html = _render_dossier(doc_id, rows, pages, tables, sections, annotator=annotator)
     (outdir / "index.html").write_text(html)
     shutil.copy2(pdf, outdir / "source.pdf")
     console.print(f"{len(rows)} rows -> {outdir / 'index.html'}")
     console.print(f"PDF -> {outdir / 'source.pdf'}")
+    if zip_it:
+        zipname = f"{doc_id}__{annotator}.zip" if annotator else f"{doc_id}.zip"
+        zippath = REPO / "dossier" / zipname
+        with zipfile.ZipFile(zippath, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.write(outdir / "index.html", arcname="index.html")
+            zf.write(outdir / "source.pdf", arcname="source.pdf")
+        console.print(f"zip -> {zippath}")
     console.print(f"open file://{outdir / 'index.html'} in Chrome/Edge")
 
 
@@ -630,6 +640,7 @@ def _render_grid(grid: list[list[str]]) -> str:
 def _render_dossier(
     doc_id: str, rows: list[dict], pages: dict[int, str],
     tables: dict[int, list[list[list[str]]]], sections: list[dict],
+    annotator: str = "",
 ) -> str:
     chaps, page_ch = _assign_chapters(len(pages), sections)
 
@@ -670,7 +681,7 @@ def _render_dossier(
         'untouched <b id="u">0</b> '
         '<span id="donebadge" class="badge" style="display:none">✔ complete</span> · '
         '<input id="fq" placeholder="filter fields..." oninput="filter()"> · '
-        'annotator <input id="annotator" style="width:130px" placeholder="your id"> '
+        f'annotator <input id="annotator" style="width:130px" placeholder="your id" value="{_esc(annotator)}"> '
         '<span id="saved" class="saved"></span>'
         '<input id="docid" type="hidden" value="' + _esc(doc_id) + '">' +
         '<input id="sver" type="hidden" value="' + GOLD_SCHEMA_VERSION + '"></div>',
