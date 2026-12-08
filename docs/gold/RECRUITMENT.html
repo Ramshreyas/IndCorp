@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading Indian offer documents into structured records</title>
+<style>
+  :root{
+    --navy:#16324f; --navy-2:#0f2440; --ink:#1a2430; --muted:#5b6b7c;
+    --line:#e3e9f0; --card:#ffffff; --accent:#2563eb; --good:#0a7d32;
+    --warn:#9a6700; --rulebg:#f4f7ff; --stage:#0a0f1c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--stage);color:var(--ink);overflow:hidden}
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .deck{position:relative;width:1280px;height:720px;transform-origin:center center;background:var(--card)}
+  .slide{position:absolute;inset:0;padding:52px 64px;opacity:0;visibility:hidden;transition:opacity .22s ease;display:flex;flex-direction:column;background:var(--card)}
+  .slide.active{opacity:1;visibility:visible}
+
+  /* typography */
+  .kicker{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+  h1,h2{color:var(--navy);line-height:1.15}
+  h2{font-size:32px;margin:0 0 16px}
+  .slide p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .small{font-size:15px}
+
+  /* title slide */
+  .title-slide{background:linear-gradient(135deg,var(--navy),var(--navy-2));color:#fff;justify-content:center;text-align:center}
+  .title-slide h1{color:#fff;font-size:46px;max-width:900px;margin:0 auto 18px}
+  .title-slide .lede{color:#c9d7e6;font-size:22px;max-width:760px;margin:0 auto}
+  .title-slide .tag{display:inline-block;margin-top:34px;font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:#8fb3d9;border:1px solid #33506f;border-radius:999px;padding:7px 18px}
+
+  /* callout */
+  .callout{background:var(--rulebg);border-left:5px solid var(--accent);border-radius:0 10px 10px 0;padding:22px 26px;font-size:24px;line-height:1.4}
+  .callout b{color:var(--navy)}
+
+  /* layouts */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:22px;flex:1;min-height:0}
+  .grid4{display:grid;grid-template-columns:1fr 1fr;gap:20px;flex:1;align-content:start}
+  .col{display:flex;flex-direction:column;justify-content:center}
+
+  /* area cards */
+  .area{border:1px solid var(--line);border-radius:12px;padding:22px 24px;background:#fbfcfe;height:100%}
+  .area b{display:block;color:var(--navy);font-size:22px;margin-bottom:8px}
+  .area span{font-size:16.5px;color:var(--muted);line-height:1.45}
+
+  /* rule cards */
+  .rule{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:#fbfcfe;margin-bottom:14px}
+  .rule .tag{flex:0 0 auto;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--navy);border-radius:7px;padding:5px 10px;margin-top:2px;white-space:nowrap}
+  .rule .tag.good{background:var(--good)}
+  .rule .tag.warn{background:var(--warn)}
+  .rule .txt{font-size:19px;line-height:1.45}
+  .rule .txt b{color:var(--navy)}
+
+  /* worked example */
+  .ex{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:1;align-content:start}
+  .ex .side{padding:24px 26px}
+  .ex .side+.side{border-left:1px solid var(--line)}
+  .ex .pg{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .ex .quote{font-style:italic;font-size:18.5px;color:#33404d;background:#fff;border:1px dashed var(--line);border-radius:8px;padding:16px 18px;margin-top:10px;line-height:1.5}
+  .ex .quote b{color:var(--navy)}
+  .field{background:var(--rulebg);border-radius:8px;padding:16px 18px;margin-top:10px}
+  .field .fname{font-weight:700;color:var(--navy);font-size:17px}
+  .field .val{font-size:22px;margin:6px 0}
+  .field .meta{font-size:14.5px;color:var(--muted);line-height:1.5}
+  .field .meta code{background:#e6ecf7;border-radius:4px;padding:1px 6px;font-size:13px}
+
+  /* tool mock */
+  .appmock{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:1;align-content:stretch}
+  .pane{padding:26px 28px;font-size:18px;display:flex;flex-direction:column;justify-content:center}
+  .pane b{display:block;color:var(--navy);font-size:22px;margin-bottom:8px}
+  .pane small{color:var(--muted);font-size:15.5px;line-height:1.5}
+  .pane.src{background:#f2f5fa;border-right:1px solid var(--line)}
+  .pane.form{background:#fbfcfe}
+
+  /* lists */
+  ul{font-size:20px;line-height:1.55;margin:6px 0;padding-left:26px}
+  li{margin:7px 0}
+  li b{color:var(--navy)}
+
+  /* closing */
+  .closing{justify-content:center;text-align:center}
+  .closing .big{font-size:40px;color:var(--navy);font-weight:700}
+  .closing .sub{font-size:22px;color:var(--muted);margin-top:14px}
+
+  /* chrome / controls */
+  .chrome{position:fixed;inset:0;pointer-events:none;z-index:10}
+  .chrome .progress{position:absolute;top:0;left:0;right:0;height:4px;background:rgba(255,255,255,.12)}
+  .chrome .bar{height:100%;width:0;background:var(--accent);transition:width .22s ease}
+  .chrome .count{position:absolute;left:18px;bottom:14px;color:#c9d7e6;font-size:14px;letter-spacing:.08em}
+  .chrome .nav{position:absolute;right:18px;bottom:12px;pointer-events:auto;display:flex;gap:10px}
+  .chrome .nav button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font-size:20px;cursor:pointer}
+  .chrome .nav button:hover{background:rgba(255,255,255,.16)}
+  .chrome .hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);color:#5f7188;font-size:13px;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- 1 title -->
+    <section class="slide title-slide active">
+      <h1>Reading Indian offer documents into structured records</h1>
+      <p class="lede">What the task is, how it&rsquo;s done, and what &ldquo;done&rdquo; looks like.</p>
+      <div><span class="tag">Recruitment introduction</span></div>
+    </section>
+
+    <!-- 2 the task -->
+    <section class="slide">
+      <p class="kicker">The task</p>
+      <h2>One sentence</h2>
+      <div class="callout">Read a <b>Draft Red Herring Prospectus (DRHP)</b> and transcribe roughly
+        <b>30 specific financial and offer facts</b> into a short form &mdash; each with its
+        <b>page number</b> and an <b>exact, copy-pasted quote</b>.</div>
+      <div style="margin-top:26px">
+        <p class="muted" style="font-size:18px;margin-bottom:8px"><b style="color:var(--navy)">Why it suits a CA article assistant</b></p>
+        <ul class="small" style="font-size:18px">
+          <li>You already read these documents.</li>
+          <li>The work is <b>careful reading and precise transcription</b>, not analysis or judgement.</li>
+          <li>Remote, flexible, paid per document.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 3 the document -->
+    <section class="slide">
+      <p class="kicker">The document</p>
+      <h2>What you&rsquo;ll be reading</h2>
+      <div class="two">
+        <div class="col">
+          <div class="area">
+            <b>A DRHP</b>
+            <span>The draft offer document a company files with SEBI before its IPO. Typically
+            <b>300&ndash;600 pages</b> &mdash; text and financial tables.</span>
+          </div>
+        </div>
+        <div class="col">
+          <ul>
+            <li>You get the <b>PDF</b> of the filing.</li>
+            <li>Plus <b>one web page</b> that shows the text and tables next to the form.</li>
+            <li>Your job: find the right figures and <b>record them faithfully</b>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 four areas -->
+    <section class="slide">
+      <p class="kicker">The fields</p>
+      <h2>Four areas, ~30 fields</h2>
+      <div class="grid4">
+        <div class="area"><b>The offer</b><span>issue size, fresh-issue vs offer-for-sale split,
+          number of shares, face value, price band, book-building method.</span></div>
+        <div class="area"><b>Use of proceeds</b><span>gross and net proceeds, offer expenses, and
+          each stated object of the issue with its amount.</span></div>
+        <div class="area"><b>Capital structure</b><span>authorised and paid-up capital, number of
+          shareholders, the pre-issue shareholding split.</span></div>
+        <div class="area"><b>Financial information</b><span>for each reported period: revenue,
+          profit after tax, net worth.</span></div>
+      </div>
+    </section>
+
+    <!-- 5 rules 1/2 -->
+    <section class="slide">
+      <p class="kicker">The rules &middot; 1 of 2</p>
+      <h2>Non-negotiable</h2>
+      <div class="rule"><span class="tag">Quote</span><span class="txt"><b>Every value needs a page
+        number and a verbatim quote</b> &mdash; the exact words from that page, copy-pasted. A value
+        with no quote is not finished.</span></div>
+      <div class="rule"><span class="tag good">Honesty</span><span class="txt"><b>If the document
+        doesn&rsquo;t disclose something, mark it &ldquo;not disclosed&rdquo;.</b> Never guess, never
+        enter 0 or a plausible number to fill a gap. &ldquo;The document is silent&rdquo; is a correct
+        and valuable answer.</span></div>
+    </section>
+
+    <!-- 6 rules 2/2 -->
+    <section class="slide">
+      <p class="kicker">The rules &middot; 2 of 2</p>
+      <h2>Non-negotiable</h2>
+      <div class="rule"><span class="tag">Units</span><span class="txt"><b>Record money in INR crore,
+        but keep how it was printed</b> &mdash; the original amount and unit. Don&rsquo;t convert unless
+        the document itself gives the INR figure.</span></div>
+      <div class="rule"><span class="tag warn">[●]</span><span class="txt"><b>A &ldquo;[●]&rdquo; is
+        not a number.</b> A DRHP is pre-pricing, so many figures are printed as [●]. Leave the field
+        blank and record it as a placeholder &mdash; never type the bullet, 0, or a guess.</span></div>
+      <div class="rule"><span class="tag">Source</span><span class="txt"><b>Read the document</b>, not
+        your memory of what a DRHP &ldquo;usually&rdquo; says. The document in front of you is the
+        authority.</span></div>
+    </section>
+
+    <!-- 7 example offer -->
+    <section class="slide">
+      <p class="kicker">Worked example</p>
+      <h2>The offer &mdash; cover page</h2>
+      <div class="ex">
+        <div class="side">
+          <div class="pg">The document &middot; page 2</div>
+          <div class="quote">&ldquo;The Offer comprises a <b>fresh issue of 1,00,00,000 Equity
+            Shares</b> of face value &#8377;10 each &hellip; and an offer for sale of 40,00,000
+            Equity Shares by the Selling Shareholders.&rdquo;</div>
+        </div>
+        <div class="side">
+          <div class="pg">You enter</div>
+          <div class="field">
+            <div class="fname">Fresh-issue share count</div>
+            <div class="val">1,00,00,000 shares</div>
+            <div class="meta">page 2 &middot; quote <code>&ldquo;fresh issue of 1,00,00,000 Equity
+              Shares&rdquo;</code></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 example financials -->
+    <section class="slide">
+      <p class="kicker">Worked example</p>
+      <h2>The financials &mdash; balance sheet</h2>
+      <div class="ex">
+        <div class="side">
+          <div class="pg">The document &middot; page 95</div>
+          <div class="quote">&ldquo;As at 31 March 2024 &mdash; <b>Net worth: &#8377; 1,250.45
+            crore</b>&rdquo;</div>
+        </div>
+        <div class="side">
+          <div class="pg">You enter</div>
+          <div class="field">
+            <div class="fname">Net worth, FY2024</div>
+            <div class="val">1,250.45 crore</div>
+            <div class="meta">page 95 &middot; quote <code>&ldquo;Net worth: &#8377; 1,250.45
+              crore&rdquo;</code></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9 example placeholder -->
+    <section class="slide">
+      <p class="kicker">Worked example</p>
+      <h2>What <em>not</em> to do &mdash; a placeholder</h2>
+      <div class="ex">
+        <div class="side">
+          <div class="pg">The document &middot; page 3</div>
+          <div class="quote">&ldquo;Price Band: &#8377; <b>[●]</b> per Equity Share&rdquo;</div>
+        </div>
+        <div class="side">
+          <div class="pg">You enter</div>
+          <div class="field">
+            <div class="fname">Price band</div>
+            <div class="val">&mdash; blank, recorded as a placeholder &mdash;</div>
+            <div class="meta">Correct: the price is not yet fixed. Do <b>not</b> enter 0 or a guess.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 the tool -->
+    <section class="slide">
+      <p class="kicker">The tool</p>
+      <h2>One page, nothing else</h2>
+      <div class="appmock">
+        <div class="pane src"><b>Source</b><small>pages and tables &middot; searchable &middot;
+          section navigation</small></div>
+        <div class="pane form"><b>Form</b><small>one row per field &middot; value + page + verbatim
+          quote &middot; a &ldquo;not disclosed&rdquo; box per field</small></div>
+      </div>
+      <p class="small muted" style="margin-top:16px">Autosaves as you go. When every field is filled
+      or marked &ldquo;not disclosed&rdquo;, click <b>Finish &amp; submit</b> &mdash; it checks nothing
+      is missed and produces your submission file. Instructions and per-field hints live in the same page.</p>
+    </section>
+
+    <!-- 11 good work -->
+    <section class="slide">
+      <p class="kicker">The standard</p>
+      <h2>What &ldquo;good work&rdquo; looks like</h2>
+      <div class="grid4">
+        <div class="area"><b>Accurate</b><span>the number matches the document exactly, including
+          units.</span></div>
+        <div class="area"><b>Traceable</b><span>every value has its page and its quote.</span></div>
+        <div class="area"><b>Honest</b><span>&ldquo;not disclosed&rdquo; wherever the document is
+          silent.</span></div>
+        <div class="area"><b>Measured</b><span>you record roughly how long each document takes.</span></div>
+      </div>
+    </section>
+
+    <!-- 12 practicals -->
+    <section class="slide">
+      <p class="kicker">The practicals</p>
+      <h2>How we&rsquo;ll work together</h2>
+      <div class="two">
+        <div class="col">
+          <ul>
+            <li><b>Remote and flexible</b> &mdash; your own schedule.</li>
+            <li><b>Paid per document</b> &mdash; rate discussed separately.</li>
+            <li><b>Blind</b> &mdash; you won&rsquo;t see anyone else&rsquo;s answers; we compare
+              independent readings to keep the standard honest.</li>
+          </ul>
+        </div>
+        <div class="col">
+          <ul>
+            <li><b>Public documents</b> &mdash; DRHPs are SEBI-hosted public filings; no confidential
+              client data.</li>
+            <li><b>Simple data-handling terms</b> before you start.</li>
+            <li><b>One trial document first</b> &mdash; you fill it, we check it, and that&rsquo;s the
+              basis for going ahead.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 closing -->
+    <section class="slide closing">
+      <div class="big">Questions?</div>
+      <div class="sub">Happy to walk through a real document together on a call.</div>
+    </section>
+
+  </div>
+</div>
+
+<div class="chrome">
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="count" id="count">1 / 13</div>
+  <div class="nav">
+    <button onclick="prev()" aria-label="Previous">&#8592;</button>
+    <button onclick="next()" aria-label="Next">&#8594;</button>
+  </div>
+  <div class="hint">&#8592; &#8594; or space to navigate &middot; F for fullscreen</div>
+</div>
+
+<script>
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var deck = document.getElementById('deck');
+  var i = 0;
+
+  function fit(){
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    deck.style.transform = 'scale(' + s + ')';
+  }
+
+  function show(n){
+    slides[i].classList.remove('active');
+    i = (n + slides.length) % slides.length;
+    slides[i].classList.add('active');
+    document.getElementById('count').textContent = (i + 1) + ' / ' + slides.length;
+    document.getElementById('bar').style.width = (((i + 1) / slides.length) * 100) + '%';
+  }
+  function next(){ show(i + 1); }
+  function prev(){ show(i - 1); }
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ' || e.key === 'Spacebar'){
+      e.preventDefault(); next();
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp'){
+      e.preventDefault(); prev();
+    } else if (e.key === 'Home'){
+      e.preventDefault(); show(0);
+    } else if (e.key === 'End'){
+      e.preventDefault(); show(slides.length - 1);
+    } else if (e.key === 'f' || e.key === 'F'){
+      if (document.fullscreenElement){ document.exitFullscreen(); }
+      else { document.documentElement.requestFullscreen(); }
+    }
+  });
+
+  window.addEventListener('resize', fit);
+  fit();
+  show(0);
+</script>
+</body>
+</html>
