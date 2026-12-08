@@ -1,6 +1,7 @@
 # Never commit corpora, credentials, or derived artefacts. See AGENTS.md rule 6.
 data/
 runs/
+dossier/
 *.pdf
 *.zip
 .env
@@ -17,3 +18,5 @@ __pycache__/
 # Kept, intentionally:
 #   docs/schema/**  — the contract is source, not data
 #   hf/**           — cards are source; publishing is a build step
+#   gold/**         — human gold labels (CC-BY-4.0 annotations) are source, not raw data.
+#                     `dossier/` (working UI + a PDF copy) is ignored; only gold/ commits.

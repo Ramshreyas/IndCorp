@@ -19,6 +19,8 @@ This produces the human's OWN labels. It is independent of the teacher reference
 from __future__ import annotations
 
 import json
+import re
+import shutil
 import sys
 import typing
 from dataclasses import dataclass
@@ -108,12 +110,66 @@ PILOT_TEMPLATES: tuple[str, ...] = (
     "financials[].years[].net_worth_crore",
 )
 
+# Human-facing field semantics — the meaning a paid annotator must extract, not a surface copy.
+# Mirrors the teacher's FIELD_HINTS in scripts/21_teacher_extract.py; worded here for the
+# person filling the dossier. The trap classes (offer_type, proceeds_received) are stated
+# inline so a CA who never reads docs/gold/GUIDELINE.md still gets the critical distinctions.
+FIELD_HINTS: dict[str, str] = {
+    "offer.offer_type": "the BOOK-BUILDING method, not fresh-vs-OFS. One of: book_built_100 | "
+    "book_built_75 | fixed_price | composite. The cover page states it (e.g. \"100% Book "
+    "Building\").",
+    "offer.total_issue_crore": "total issue size = fresh issue + offer for sale (both parts).",
+    "offer.fresh_issue_crore": "the fresh-issue portion only.",
+    "offer.offer_for_sale_crore": "the offer-for-sale portion only.",
+    "offer.total_issue_shares": "total offer share count (fresh + OFS).",
+    "offer.fresh_issue_shares": "fresh-issue share count.",
+    "offer.offer_for_sale_shares": "offer-for-sale share count.",
+    "offer.face_value_rupees": "rupees per share (e.g. 1 or 10).",
+    "offer.price_band_low_rupees": "rupees; the lower end of the price band.",
+    "offer.price_band_high_rupees": "rupees; the upper end of the price band.",
+    "offer.expense_allocation.bearer": "WHO bears the Offer expenses — company | selling_shareholders | "
+    "shared | brlms | other.",
+    "offer.expense_allocation.basis": "the allocation basis in the filing's words (e.g. \"pro rata to "
+    "Offered Shares\").",
+    "use_of_proceeds.proceeds_received": "true/false — FALSE only for a pure offer-for-sale (no fresh "
+    "issue). TRUE for a fresh issue or a mixed offer.",
+    "use_of_proceeds.gross_proceeds_crore": "gross proceeds from the issue.",
+    "use_of_proceeds.net_proceeds_crore": "net proceeds (gross minus offer expenses). Usually a [●] "
+    "placeholder at DRHP stage — leave blank and record a placeholder, do not guess.",
+    "use_of_proceeds.offer_expenses_crore": "a single total, never a list.",
+    "use_of_proceeds.items[].purpose": "the stated purpose of this object of the issue.",
+    "use_of_proceeds.items[].amount_from_proceeds": "the amount allocated to this object FROM proceeds "
+    "(not the total project cost — keep those separate).",
+    "use_of_proceeds.items[].total_project_cost": "the total project cost when stated (may exceed the "
+    "amount from proceeds).",
+    "capital_structure.authorised_crore": "authorised share capital (the ceiling), in INR crore.",
+    "capital_structure.paid_up_pre_issue_crore": "paid-up capital before the Issue.",
+    "capital_structure.paid_up_post_issue_crore": "paid-up capital after the Issue.",
+    "capital_structure.shareholder_count": "number of shareholders.",
+    "capital_structure.shareholding[].holder_category": "category label, e.g. Promoter / Public.",
+    "capital_structure.shareholding[].pre_issue_pct": "percent held pre-Issue (a number, not text).",
+    "financials[].consolidation_basis": "consolidated | standalone | unknown. Read the balance-sheet "
+    "column headers to tell which basis a period is stated on.",
+    "financials[].years[].fiscal_year": "the period label (e.g. \"March 31, 2024\").",
+    "financials[].years[].revenue_crore": "revenue for that period.",
+    "financials[].years[].pat_crore": "profit after tax for that period.",
+    "financials[].years[].net_worth_crore": "net worth (share capital + reserves) from the balance sheet.",
+}
+
+# Which DRHP chapters a schema group's values live in, for the \"where to look\" quick links.
+# Keywords are matched against section TITLES (case-insensitive); \"cover\" is the special
+# pre-TOC front matter (pages before the first anchored section).
+GROUP_CHAPTER_KEYWORDS: dict[str, list[str]] = {
+    "offer": ["cover"],
+    "use_of_proceeds": ["objects", "cover"],
+    "capital_structure": ["capital structure"],
+    "financials": ["summary of financial", "roman:V", "capitalisation"],
+}
+
 
 def _canon(path: str) -> str:
     """`financials[0].years[2].revenue_crore` -> `financials[].years[].revenue_crore`."""
-    import re as _re
-
-    return _re.sub(r"\[\d+\]", "[]", path)
+    return re.sub(r"\[\d+\]", "[]", path)
 
 # Sections rendered as collapsible groups, in the GUIDELINE's chapter order. Everything not
 # listed here is appended under "Other" so no field is hidden.
@@ -362,6 +418,30 @@ def import_(fill: str) -> None:
     """Reconstruct a GoldLabel from an exported fill JSON, validate, and write it."""
     p = Path(fill)
     doc = json.loads(p.read_text())
+    label = reconstruct_gold_label(doc)
+    ok, errors, missing = validate_gold_label(label)
+    console.print(f"[bold]{'OK' if ok else 'INVALID'}[/bold] schema v{label.schema_version}")
+    if errors:
+        for e in errors:
+            console.print(f"  [red]error:[/red] {e}")
+    if missing:
+        console.print(f"  [yellow]{len(missing)} leaves filled but not evidenced:[/yellow]")
+        for m in missing:
+            console.print(f"    {m}")
+    if ok:
+        out = p.with_name(p.stem + ".label.json")
+        out.write_text(label.model_dump_json(indent=2) + "\n")
+        console.print(f"  -> wrote {out}")
+        if missing:
+            console.print("[yellow]  (missing evidence is advisory; clear it before 'done'.)[/yellow]")
+
+
+def reconstruct_gold_label(doc: dict) -> GoldLabel:
+    """Rebuild a `GoldLabel` from an exported fill JSON (rows/gaps/placeholders/notes).
+
+    Shared by `import` (human workflow) and `scripts/24_submit_gold.py` (the submission gate), so
+    the reconstruction and its pointer contract are defined in exactly one place.
+    """
     rows = doc.get("rows", [])
     extraction = _build_extraction(rows)
     extraction.evidence = _evidence_from(rows)
@@ -394,28 +474,13 @@ def import_(fill: str) -> None:
         ph_models.append(_schema.Placeholder(**kw))
     extraction.placeholders = ph_models
 
-    label = GoldLabel(
-        doc_id=doc.get("doc_id") or p.parent.name,
+    return GoldLabel(
+        doc_id=doc.get("doc_id") or "",
         annotator=doc.get("annotator", ""),
         schema_version=GOLD_SCHEMA_VERSION,
         extraction=extraction,
         notes=doc.get("notes", "")[:2000],
     )
-    ok, errors, missing = validate_gold_label(label)
-    console.print(f"[bold]{'OK' if ok else 'INVALID'}[/bold] schema v{label.schema_version}")
-    if errors:
-        for e in errors:
-            console.print(f"  [red]error:[/red] {e}")
-    if missing:
-        console.print(f"  [yellow]{len(missing)} leaves filled but not evidenced:[/yellow]")
-        for m in missing:
-            console.print(f"    {m}")
-    if ok:
-        out = p.with_name(p.stem + ".label.json")
-        out.write_text(label.model_dump_json(indent=2) + "\n")
-        console.print(f"  -> wrote {out}")
-        if missing:
-            console.print("[yellow]  (missing evidence is advisory; clear it before 'done'.)[/yellow]")
 
 
 @app.command()
@@ -438,6 +503,221 @@ def form(
     out = Path("data/gold") / f"{doc_id}.{scope}.form.html"
     out.write_text(html)
     console.print(f"{len(rows)} rows -> {out}")
+
+
+@app.command()
+def dossier(
+    doc_id: str,
+    scope: str = typer.Option("pilot", "--scope", help="pilot | full"),
+) -> None:
+    """Emit a self-contained per-document dossier: `dossier/<doc_id>/index.html` + `source.pdf`.
+
+    One interface for a paid annotator: embedded instructions, per-field semantics, the source
+    (chapter-tabbed page text + parsed tables), the entry form, autosave, and a
+    Finish-&-submit step that writes the canonical fill file."""
+    leaves = _leaves(DRHPExtraction)
+    rows = _concretize_leaves(leaves)
+    if scope == "pilot":
+        wanted = set(PILOT_TEMPLATES)
+        rows = [r for r in rows if _canon(r["path"]) in wanted]
+        missing = wanted - {_canon(r["path"]) for r in rows}
+        if missing:
+            console.print(f"[yellow]pilot templates with no schema leaf: {sorted(missing)}[/yellow]")
+    elif scope != "full":
+        raise typer.BadParameter("scope must be 'pilot' or 'full'")
+
+    pages = _page_texts(doc_id)
+    tables = _load_tables(doc_id)
+    sections = _load_sections(doc_id)
+    pdf = _pdf_path(doc_id)
+    if not pdf:
+        console.print(f"[red]no manifest record for {doc_id}; cannot copy the source PDF[/red]")
+        raise typer.Exit(1)
+
+    outdir = REPO / "dossier" / doc_id
+    outdir.mkdir(parents=True, exist_ok=True)
+    html = _render_dossier(doc_id, rows, pages, tables, sections)
+    (outdir / "index.html").write_text(html)
+    shutil.copy2(pdf, outdir / "source.pdf")
+    console.print(f"{len(rows)} rows -> {outdir / 'index.html'}")
+    console.print(f"PDF -> {outdir / 'source.pdf'}")
+    console.print(f"open file://{outdir / 'index.html'} in Chrome/Edge")
+
+
+# --- dossier data loading -------------------------------------------------
+
+
+def _load_tables(doc_id: str) -> dict[int, list[list[list[str]]]]:
+    doc = json.loads((REPO / "data" / "parsed" / doc_id / "document.json").read_text())
+    out: dict[int, list[list[list[str]]]] = {}
+    for t in doc.get("tables", []):
+        out.setdefault(int(t.get("page_no", 0)), []).append(t.get("grid", []))
+    return out
+
+
+def _load_sections(doc_id: str) -> list[dict]:
+    p = REPO / "data" / "sections" / f"{doc_id}.json"
+    if p.exists():
+        return json.loads(p.read_text()).get("sections", [])
+    return []
+
+
+# --- dossier rendering -----------------------------------------------------
+
+
+def _assign_chapters(page_count: int, sections: list[dict]) -> tuple[list[dict], dict[int, str]]:
+    """Chapters for the source panel: a `cover` chapter (pre-TOC front matter) plus one per
+    section entry. Returns (chapters, page_no -> chapter id). Section keys can repeat across a
+    document, so each entry gets a synthetic `sec{i}` id."""
+    chaps: list[dict] = []
+    if sections:
+        first = min(s["start_page"] for s in sections)
+        if first > 1:
+            chaps.append({"ch": "cover", "title": "Cover", "start": 1, "end": first - 1})
+        for i, s in enumerate(sections):
+            chaps.append(
+                {
+                    "ch": f"sec{i}",
+                    "title": (s.get("title") or s.get("key") or "?").strip(),
+                    "roman": s.get("section_roman") or "",
+                    "start": s["start_page"],
+                    "end": s["end_page"],
+                }
+            )
+    page_ch: dict[int, str] = {}
+    fallback = chaps[-1]["ch"] if chaps else "sec0"
+    for pno in range(1, page_count + 1):
+        ch = fallback
+        for c in chaps:
+            if c["start"] <= pno <= c["end"]:
+                ch = c["ch"]
+                break
+        page_ch[pno] = ch
+    return chaps, page_ch
+
+
+def _chapter_links(group: str, chaps: list[dict]) -> list[dict]:
+    """Chapters whose title/roman matches the group's keywords — the 'where to look' quick links.
+    A keyword prefixed `roman:` matches the Schedule-VI section roman numeral instead of the title."""
+    kws = GROUP_CHAPTER_KEYWORDS.get(group, [])
+    out: list[dict] = []
+    for c in chaps:
+        t = c["title"].lower()
+        if c["ch"] == "cover" and "cover" in kws:
+            out.append(c)
+            continue
+        for kw in kws:
+            if kw.startswith("roman:") and c.get("roman", "") == kw[len("roman:"):]:
+                out.append(c)
+                break
+            if kw not in ("cover",) and kw in t:
+                out.append(c)
+                break
+    return out
+
+
+def _render_grid(grid: list[list[str]]) -> str:
+    if not grid:
+        return '<table class="tb"></table>'
+    rows_html = []
+    for i, row in enumerate(grid):
+        tag = "th" if i == 0 else "td"
+        cells = "".join(f"<{tag}>{_esc(str(c))}</{tag}>" for c in row)
+        rows_html.append(f"<tr>{cells}</tr>")
+    return f'<table class="tb">{"".join(rows_html)}</table>'
+
+
+def _render_dossier(
+    doc_id: str, rows: list[dict], pages: dict[int, str],
+    tables: dict[int, list[list[list[str]]]], sections: list[dict],
+) -> str:
+    chaps, page_ch = _assign_chapters(len(pages), sections)
+
+    # --- source pane (chapter-tabbed page text + tables) ---
+    src = ['<h2>Source</h2>', '<div class="controls">', '<select id="chap" onchange="setChapter(this.value)">',
+           '<option value="all">All pages</option>']
+    for c in chaps:
+        title = _esc(c["title"])
+        src.append(f'<option value="{c["ch"]}" data-title="{title}">{title} (pp {c["start"]}-{c["end"]})</option>')
+    src.append('</select>')
+    src.append('<input id="sq" placeholder="search page text + tables..." oninput="searchPages()">')
+    src.append('</div>')
+    src.append('<div id="pages">')
+    for pno in sorted(pages):
+        ch = page_ch.get(pno, "sec0")
+        src.append(f'<div class="page" data-ch="{ch}" data-p="{pno}">')
+        src.append(f'<b class="pgno">p.{pno}</b> <a href="source.pdf#page={pno}">pdf</a>')
+        tbs = tables.get(pno, [])
+        if tbs:
+            src.append(f'<details class="tbwrap"><summary>{len(tbs)} table(s)</summary>')
+            for grid in tbs:
+                src.append(_render_grid(grid))
+            src.append('</details>')
+        src.append(f'<pre>{_esc(pages[pno])}</pre>')
+        src.append('</div>')
+    src.append('</div>')
+
+    # --- form pane (fields grouped by schema section, with where-to-look links) ---
+    by_sec: dict[str, list[dict]] = {}
+    for r in rows:
+        by_sec.setdefault(_group_of(r["path"]), []).append(r)
+    order = [s for s in SECTION_ORDER if s in by_sec] + [s for s in by_sec if s not in SECTION_ORDER]
+
+    body = [
+        f'<h1>{_esc(doc_id)}</h1>',
+        f'<p>Schema v{GOLD_SCHEMA_VERSION} · source <a href="source.pdf">PDF</a> ({len(pages)} pages)</p>',
+        '<div id="tally">filled <b id="n">0</b> · gaps <b id="g">0</b> · '
+        'untouched <b id="u">0</b> '
+        '<span id="donebadge" class="badge" style="display:none">✔ complete</span> · '
+        '<input id="fq" placeholder="filter fields..." oninput="filter()"> · '
+        'annotator <input id="annotator" style="width:130px" placeholder="your id"> '
+        '<span id="saved" class="saved"></span>'
+        '<input id="docid" type="hidden" value="' + _esc(doc_id) + '">' +
+        '<input id="sver" type="hidden" value="' + GOLD_SCHEMA_VERSION + '"></div>',
+        _HOWTO,
+    ]
+    for sec in order:
+        links = _chapter_links(sec, chaps)
+        where = ""
+        if links:
+            btns = " · ".join(
+                f'<button onclick="gotoChapter(\'{c["ch"]}\')">{_esc(c["title"])} (pp {c["start"]}-{c["end"]})</button>'
+                for c in links
+            )
+            where = f'<span class="where">→ look in: {btns}</span>'
+        body.append(f'<h2 class="section">{_esc(sec)}{where}</h2>')
+        body.append(f'<div id="sec-{_esc(sec)}">')
+        for r in by_sec[sec]:
+            body.append(_render_row(r))
+        body.append('</div>')
+
+    body.append('<h2 class="section">additional gaps (one per line: /pointer | reason | note) — prefer the per-field checkbox</h2>')
+    body.append('<textarea id="gaps" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea>')
+    body.append('<h2 class="section">placeholders (one per line: /pointer | page | quote)</h2>')
+    body.append('<textarea id="placeholders" style="width:100%;height:80px;font-family:monospace;font-size:12px"></textarea>')
+    body.append('<h2 class="section">notes</h2>')
+    body.append('<textarea id="notes" style="width:100%;height:60px"></textarea>')
+    body.append('<p class="hint">Mark a row <b>“document does not disclose”</b> instead of guessing. '
+                'Every filled row needs a page + a verbatim quote. Draft autosaves to this browser. '
+                'When done, <b>Finish &amp; submit</b> writes the fill file and shows your receipt.</p>')
+    body.append('<button onclick="submitFill()">Finish &amp; submit</button> '
+                '<button onclick="pickSaveFile()">Save draft to file</button> '
+                '<button onclick="clearDraft()">Clear saved draft</button>')
+    body.append('<div id="receipt"></div>')
+
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>gold dossier {_esc(doc_id)}</title>
+<style>{_DOSSIER_CSS}</style></head><body>
+<div id="wrap">
+<div id="src">{''.join(src)}</div>
+<div id="form">{''.join(body)}</div>
+</div>
+<script>
+const DOCID={json.dumps(doc_id)};
+const KEY='gold-fill-'+DOCID;
+{_JS}
+{_DOSSIER_JS}
+</script></body></html>"""
 
 
 # --- form rendering -------------------------------------------------------
@@ -503,6 +783,7 @@ body{font:14px/1.45 system-ui,sans-serif;margin:0;color:#1a1a1a}
 h2.section{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #333;padding-bottom:2px}
 .row{border:1px solid #e6e6e6;border-radius:6px;padding:8px 10px;margin:6px 0;background:#fafafa}
 .row .p{font-family:monospace;font-size:12px;font-weight:700}
+.row .h{font-size:11px;color:#555;margin:2px 0 4px}
 .row .d{font-size:11px;color:#777;margin:2px 0 4px}
 .row input,.row select{padding:3px 5px;font-size:13px;box-sizing:border-box}
 .row .val{min-width:180px}
@@ -623,7 +904,7 @@ function searchPages(){
   });
 }
 function ptr(p){return p.replace(/\[(\d+)\]/g,'.$1').split('.').join('/');}
-function exportJSON(){
+function buildFill(){
   const rows=[],gaps=[];
   document.querySelectorAll('.row').forEach(r=>{
     syncRow(r);
@@ -649,12 +930,15 @@ function exportJSON(){
     const p=t.split('|');
     if(p.length>=1&&p[0].trim())phs.push({pointer:p[0].trim(),page:(p[1]||'').trim(),quote:(p.slice(2).join('|')||'').trim()});
   });
+  return {doc_id:DOCID,annotator:document.getElementById('annotator').value,
+          schema_version:document.getElementById('sver').value,
+          rows:rows,gaps:gaps,placeholders:phs,
+          notes:document.getElementById('notes').value};
+}
+function exportJSON(){
   const u=parseInt(document.getElementById('u').textContent||'0');
   if(u>0 && !confirm(u+' rows are still untouched (neither filled nor marked as a gap). Export anyway?'))return;
-  const out={doc_id:DOCID,annotator:document.getElementById('annotator').value,
-             schema_version:document.getElementById('sver').value,
-             rows:rows,gaps:gaps,placeholders:phs,
-             notes:document.getElementById('notes').value};
+  const out=buildFill();
   const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -676,6 +960,139 @@ document.addEventListener('change',e=>{
   if(r)syncRow(r);
   tally();save();
 });
+"""
+
+_DOSSIER_CSS = """
+body{font:14px/1.45 system-ui,sans-serif;margin:0;color:#1a1a1a}
+#wrap{display:grid;grid-template-columns:minmax(380px,44%) 1fr;height:100vh}
+#src{border-right:1px solid #ddd;display:flex;flex-direction:column;background:#f7f7f7;min-width:0}
+#src h2{font-size:14px;padding:8px 12px;margin:0;border-bottom:1px solid #ddd}
+.controls{padding:8px 10px;border-bottom:1px solid #ddd;display:flex;gap:8px;flex-wrap:wrap}
+.controls select,.controls input{padding:4px 6px;font-size:13px}
+.controls input{flex:1;min-width:120px}
+#pages{overflow:auto;flex:1;padding:8px 12px}
+.page{border-top:1px solid #eee;padding:10px 0;font-size:12px}
+.page b.pgno{color:#2563eb;font-size:13px}
+.page pre{white-space:pre-wrap;margin:4px 0 0;font-size:12px;color:#333}
+table.tb{border-collapse:collapse;margin:6px 0;font-size:11px;background:#fff;max-width:100%}
+table.tb td,table.tb th{border:1px solid #ccc;padding:2px 6px;vertical-align:top}
+details.tbwrap{margin:6px 0}
+details.tbwrap summary{cursor:pointer;font-size:12px;color:#666}
+#form{overflow:auto;padding:0 16px 40px}
+#tally{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid #ccc;z-index:5}
+#howto{background:#f4f7ff;border:1px solid #b9c8ff;border-radius:6px;padding:10px 14px;margin:14px 0}
+#howto summary{cursor:pointer;font-weight:700}
+#howto table{border-collapse:collapse;font-size:12px;margin:8px 0;width:100%}
+#howto td,#howto th{border:1px solid #ddd;padding:4px 8px;text-align:left;vertical-align:top}
+#howto code{background:#eef;padding:0 3px;border-radius:3px}
+h2.section{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #333;padding-bottom:2px}
+.where{font-size:12px;font-weight:400;color:#2563eb;margin-left:8px}
+.where button{cursor:pointer;border:none;background:none;color:#2563eb;text-decoration:underline;padding:0;font-size:12px}
+.row{border:1px solid #e6e6e6;border-radius:6px;padding:8px 10px;margin:6px 0;background:#fafafa}
+.row .p{font-family:monospace;font-size:12px;font-weight:700}
+.row .h{font-size:11px;color:#555;margin:2px 0 4px}
+.row .d{font-size:11px;color:#777;margin:2px 0 4px}
+.row input,.row select{padding:3px 5px;font-size:13px;box-sizing:border-box}
+.row .val{min-width:180px}
+.row .pg{width:56px}
+.row .qt{width:100%;margin-top:4px;font-family:monospace;font-size:12px}
+.money{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.money input,.money select{width:auto}
+.money label{font-size:10px;color:#777;display:flex;flex-direction:column;gap:1px}
+button{margin-top:10px;padding:7px 16px;cursor:pointer}
+.hidden{display:none}
+.badge{background:#e6f6ea;color:#0a7d32;border:1px solid #b6e2c3;border-radius:10px;padding:1px 8px;font-weight:700}
+.saved{font-size:11px;color:#888}
+.row.gaprow{background:#fff8e6;border-color:#e6d08a}
+.row .gapwrap{font-size:11px;color:#8a6d00;margin-top:5px}
+.hint{font-size:12px;color:#555;background:#f4f7ff;border-left:3px solid #b9c8ff;padding:6px 10px;border-radius:0 4px 4px 0}
+#receipt{display:none;margin-top:14px;background:#e6f6ea;border:1px solid #b6e2c3;border-radius:8px;padding:12px 16px;font-size:13px}
+#receipt pre{white-space:pre-wrap;font-family:monospace;font-size:12px;background:#fff;padding:8px;border:1px solid #ccc;max-height:200px;overflow:auto}
+"""
+
+_HOWTO = """<details id="howto" open>
+<summary>How to label this document — read me first</summary>
+<p>Fill each field below from the <b>source PDF</b> (left panel: page text + tables). Every value you
+fill needs its <b>page number</b> and a <b>verbatim quote</b> from that page — a value without a quote is
+worthless and will be rejected on submission. If the document does <b>not</b> disclose a field, tick
+<b>“document does not disclose → record gap”</b> — never invent a number, never type 0 or a guess.</p>
+<table>
+<tr><th>Rule</th><th>What to do</th></tr>
+<tr><td><b>Money</b></td><td>Put the INR-crore figure in <code>value_crore</code>. If the document prints
+a different unit (lakh / million / billion) or a foreign currency, keep the printed number in
+<code>source_value</code> + <code>source_unit</code> and leave <code>value_crore</code> blank — do not
+convert unless the document itself gives the INR equivalent.</td></tr>
+<tr><td><b>[●] placeholders</b></td><td>A <code>[●]</code> / <code>[·]</code> is not a number. Leave the field
+blank and record it under <b>placeholders</b> (bottom of the form). Never type the bullet or a guess.</td></tr>
+<tr><td><b>offer_type</b></td><td>The <b>book-building method</b> (book_built_100 / book_built_75 / fixed_price /
+composite) — NOT whether the offer is fresh vs OFS. It is stated on the cover page.</td></tr>
+<tr><td><b>proceeds_received</b></td><td>A true/false switch. <b>false</b> only for a pure offer-for-sale
+(no fresh issue). <b>true</b> for a fresh issue or a mixed offer. Never paste a sentence.</td></tr>
+<tr><td><b>Absent ≠ null</b></td><td>Something the document is silent about is a <b>gap</b>, never a
+plausible-looking invented value.</td></tr>
+</table>
+<p><b>Workflow:</b> work section by section, top to bottom. The <b>“look in”</b> link under each section
+jumps the source panel to the right chapter. Your draft autosaves in this browser; use
+<b>Finish &amp; submit</b> when every row is either filled or gap-marked.</p>
+</details>"""
+
+_DOSSIER_JS = """
+let _fsHandle=null;
+function annotatorId(){return document.getElementById('annotator').value.trim();}
+function fileName(){return (annotatorId()||'anonymous')+'__'+DOCID+'.fill.json';}
+async function pickSaveFile(){
+  try{
+    const h=await window.showSaveFilePicker({
+      suggestedName:fileName(),
+      types:[{description:'Gold fill JSON',accept:{'application/json':['.json']}}]
+    });
+    _fsHandle=h;
+    await writeFile(buildFill());
+    document.getElementById('saved').textContent='saving to '+h.name;
+  }catch(e){
+    if(e && e.name!=='AbortError'){
+      console.error(e);
+      alert('Save-to-file needs Chrome or Edge. Otherwise use Finish & submit, which downloads the file.');
+    }
+  }
+}
+async function writeFile(obj){
+  if(!_fsHandle)return;
+  const w=await _fsHandle.createWritable();
+  await w.write(JSON.stringify(obj,null,2));
+  await w.close();
+}
+function setChapter(ch){document.getElementById('chap').value=ch;searchPages();}
+function gotoChapter(ch){setChapter(ch);}
+function searchPages(){
+  const q=document.getElementById('sq').value.toLowerCase();
+  const ch=document.getElementById('chap').value;
+  document.querySelectorAll('.page').forEach(p=>{
+    const inCh=(ch==='all'||p.dataset.ch===ch);
+    const inQ=(!q||p.textContent.toLowerCase().includes(q));
+    p.style.display=(inCh&&inQ)?'':'none';
+  });
+}
+function submitFill(){
+  const u=parseInt(document.getElementById('u').textContent||'0');
+  if(u>0 && !confirm(u+' rows are still untouched (neither filled nor marked as a gap). Submit anyway?'))return;
+  if(!annotatorId() && !confirm('Annotator id is empty. Submit as \"anonymous\"?'))return;
+  const out=buildFill();
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=fileName();a.click();
+  writeFile(out).catch(()=>{});
+  const f=parseInt(document.getElementById('n').textContent||'0');
+  const g=parseInt(document.getElementById('g').textContent||'0');
+  const r=document.getElementById('receipt');
+  r.style.display='block';
+  r.innerHTML='<b>Submitted (draft):</b> '+fileName()+
+    '<br>rows filled: '+f+' · gaps: '+g+' · schema '+out.schema_version+
+    '<br>Hand the <code>.fill.json</code> to the operator, who runs '+
+    '<code>python scripts/24_submit_gold.py</code> to validate and open the pull request.'+
+    '<pre>'+JSON.stringify({doc_id:out.doc_id,annotator:out.annotator,rows:out.rows.length,gaps:out.gaps.length,placeholders:out.placeholders.length},null,2)+'</pre>';
+}
 """
 
 
@@ -743,6 +1160,8 @@ const KEY='gold-fill-'+DOCID;
 def _render_row(r: dict) -> str:
     p = _esc(r["path"])
     d = _esc(r["description"]) if r["description"] else ""
+    hint = _esc(FIELD_HINTS.get(_canon(r["path"]), ""))
+    hint_html = f'<div class="h">{hint}</div>' if hint else ""
     kind = r["kind"]
     val_html = ""
     if kind == "money":
@@ -769,6 +1188,7 @@ def _render_row(r: dict) -> str:
         f'<div class="row" data-path="{p}" data-kind="{kind}">'
         f'<div class="p">{p}</div>'
         f'<div class="d">{d}</div>'
+        f'{hint_html}'
         f'<div>{val_html} <input class="pg" placeholder="page"> </div>'
         f'<input class="qt" placeholder="verbatim quote (≤400 chars)">'
         f'<div class="gapwrap"><label><input type="checkbox" class="gapchk"> '
