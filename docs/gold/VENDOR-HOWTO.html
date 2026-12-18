@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to fill and return the 5 dossiers</title>
+<style>
+  :root{--navy:#16324f;--ink:#1a2430;--muted:#5b6b7c;--line:#e3e9f0;--bg:#f6f8fb;--accent:#2563eb;--good:#0a7d32;--warn:#9a6700}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  .page{max-width:820px;margin:0 auto;padding:36px 30px 56px}
+  header{border-bottom:3px solid var(--navy);padding-bottom:14px;margin-bottom:24px}
+  header h1{margin:0;font-size:26px;color:var(--navy);line-height:1.2}
+  header .sub{color:var(--muted);margin:6px 0 0;font-size:15px}
+  h2{font-size:20px;color:var(--navy);margin:30px 0 10px}
+  .step{border:1px solid var(--line);border-radius:10px;background:#fff;padding:18px 22px;margin:0 0 16px}
+  .step .n{display:inline-block;background:var(--navy);color:#fff;border-radius:999px;width:28px;height:28px;line-height:28px;text-align:center;font-weight:700;font-size:15px;margin-right:10px}
+  .step b.t{font-size:18px;color:var(--navy)}
+  ol,ul{margin:10px 0 0;padding-left:24px}
+  li{margin:7px 0}
+  code{background:#e6ecf7;border-radius:4px;padding:1px 6px;font-size:14px}
+  .callout{background:#eef6f1;border:1px solid #c7e3d1;border-left:4px solid var(--good);border-radius:0 8px 8px 0;padding:14px 18px;margin:18px 0}
+  .warnbox{background:#fff8e6;border:1px solid #ecd9a0;border-left:4px solid var(--warn);border-radius:0 8px 8px 0;padding:14px 18px;margin:18px 0}
+  .warnbox b{color:var(--navy)}
+  .ex{border:1px dashed var(--line);border-radius:8px;background:#fff;padding:10px 14px;margin-top:10px;font-size:14.5px}
+  .ex .quote{font-style:italic;color:#33404d}
+  .muted{color:var(--muted)}
+  @media print{body{background:#fff}.page{max-width:100%;padding:0}.step{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>How to fill and return the 5 dossiers</h1>
+    <p class="sub">You received 5 zip files, one per company. For each company you fill one form and
+    upload one finished file back to the shared Google Drive folder.</p>
+  </header>
+
+  <div class="step">
+    <span class="n">1</span><b class="t">Download and unzip</b>
+    <ol>
+      <li>Open the shared Drive folder link you were sent.</li>
+      <li>Download the 5 <code>.zip</code> files.</li>
+      <li>Unzip each one into its own folder.</li>
+    </ol>
+  </div>
+
+  <div class="step">
+    <span class="n">2</span><b class="t">Fill one company at a time</b>
+    <ol>
+      <li>Open that company&rsquo;s folder and double-click <code>index.html</code>.</li>
+      <li>It opens in your browser. Use <b>Google Chrome</b> or <b>Microsoft Edge</b>.</li>
+      <li>You&rsquo;ll see: the instructions, the company&rsquo;s pages (left), and the form (right).</li>
+      <li>For each field: find the figure in the pages, type the <b>value</b>, enter the <b>page
+        number</b>, and <b>copy-paste the exact sentence</b> from the page as the quote.</li>
+      <li>If the document does <b>not</b> disclose a field, tick its &ldquo;not disclosed&rdquo;
+        box. <b>Never guess.</b></li>
+      <li>Your work saves automatically as you go.</li>
+      <li>When every row is either filled or marked &ldquo;not disclosed&rdquo;, click
+        <b>Finish &amp; submit</b>. Your browser downloads a file ending in
+        <code>.fill.json</code> (named with the company and <code>shivakumar-ca</code>).</li>
+    </ol>
+    <div class="ex">
+      Example &mdash; the document says: <span class="quote">&ldquo;fresh issue of 1,00,00,000 Equity
+      Shares&rdquo;</span><br>
+      You enter: <b>Fresh-issue shares</b> = <b>1,00,00,000</b> &nbsp;&middot;&nbsp; page <b>2</b>
+      &nbsp;&middot;&nbsp; quote <span class="quote">&ldquo;fresh issue of 1,00,00,000 Equity
+      Shares&rdquo;</span>
+    </div>
+  </div>
+
+  <div class="warnbox">
+    <b>Two things that are not numbers:</b> a &ldquo;<b>[●]</b>&rdquo; placeholder means the price
+    is not yet fixed &mdash; leave the field blank, don&rsquo;t type 0. And &ldquo;<b>the document
+    doesn&rsquo;t say</b>&rdquo; is a correct answer &mdash; mark it &ldquo;not disclosed&rdquo;
+    rather than filling in a plausible number.
+  </div>
+
+  <div class="step">
+    <span class="n">3</span><b class="t">Upload the finished files</b>
+    <ol>
+      <li>Go back to the shared Drive folder.</li>
+      <li>Upload the 5 <code>.fill.json</code> files by dragging them into the folder (or
+        &ldquo;+ New &rarr; File upload&rdquo;).</li>
+      <li><b>Do not rename them.</b> Upload only the <code>.fill.json</code> files &mdash; not the
+        zips or PDFs.</li>
+    </ol>
+  </div>
+
+  <div class="callout">
+    <b>What happens next:</b> we check each submission and tell you if anything needs a second
+    look. Please also tell us (a one-line message is fine) roughly how long each company took you.
+  </div>
+
+  <p class="muted">Stuck on a page or a field? Make a note and keep going &mdash; then message us.
+  We&rsquo;re happy to walk through one document together on a call.</p>
+
+</div>
+</body>
+</html>
