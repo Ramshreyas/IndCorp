@@ -1,9 +1,8 @@
 # Status — read this first
 
-Last updated: **2026-12-08**, session 12 (open). Next: **recruit 2 CA article assistants and run
-the 5-doc shakedown** through the self-contained dossier, then the +25 stratified docs, then
-`24_submit_gold.py` to PR the labels. Then **read the 2/3 tier** (106 candidates) and **re-check
-the 3-model panel**.
+Last updated: **2026-12-18**, session 13 (open). Next: **send Shivakumar CA the 5 shakedown
+dossiers** (₹3,000/report incl GST, agreed 2026-12-18), then `24_submit_gold.py` the fills and
+**measure hrs/doc + teacher-vs-human on the 5** to decide the +25 go/no-go.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3 D33 + §4 O25 →
 `docs/gold/GUIDELINE.md` → this file's session-12 log.
@@ -24,9 +23,9 @@ branch → PR). The 30-doc selection is pinned in `scripts/20_select_gold.py` (`
 
 # Where we are
 
-**One line:** the O25 paid-annotation pilot has gone from "proposed" to **fully tooled** — a
-single-interface dossier, a PR-based submission pipeline, and a pinned 30-doc selection — but the
-pilot has **not yet been run** (no annotators recruited, no vendor quote).
+**One line:** O25 is now **vendor-secured** — Shivakumar CA quoted and agreed **₹3,000 per report
+including GST** (2026-12-18) on a **5-report blind trial first**, with the rest after accuracy is
+verified. Tooling is done; the 5 dossiers are the next thing out the door.
 
 ## State of each piece
 
@@ -34,9 +33,10 @@ pilot has **not yet been run** (no annotators recruited, no vendor quote).
 |---|---|
 | Corpus (P1) / parsing (P2) / schema (P3) | unchanged from session 11 (schema v0.11.0, not frozen) |
 | Gold set (D33) | teacher-produced reference stands; the O25 pilot is the path that may supersede it |
-| **O25 tooling** | **done this session** — dossier + submit + 30-doc selection (below) |
+| O25 tooling | done session 12 — dossier + submit + 30-doc selection |
+| **O25 vendor + pricing** | **quoted 2026-12-18** — Shivakumar CA, ₹3,000/report incl GST, 5-report trial agreed, rest after accuracy check |
 | Teacher packs (5 pilot) | 173 rows, 0 wrong values, 173/173 verbatim; recall gaps named (unchanged) |
-| O25 pilot run | **not started** — the next action |
+| O25 pilot run | **not started** — send the 5 dossiers (next action) |
 | Baselines / P4–P7 | unchanged |
 
 ## What this session produced
@@ -63,9 +63,9 @@ pilot has **not yet been run** (no annotators recruited, no vendor quote).
 
 ## Next actions, in order
 
-1. **Recruit 2 CA article assistants** and get a cost quote (O25's open item — still not priced).
-2. **Run the 5-doc shakedown**: hand each the 5 dossiers, label blind, `24_submit_gold.py` the fills.
-3. **Measure** hrs/doc + teacher-vs-human precision/recall on the 5; decide the +25 go/no-go.
+1. **Draft + send the data-handling terms** (the deck promised "simple terms before you start" — still to send).
+2. **Generate + send Shivakumar CA the 5 dossiers** (`23_gold_entry.py dossier <doc_id> --annotator shivakumar-ca --zip`), label blind.
+3. **On the 5 fills**: `24_submit_gold.py` them, then **measure** hrs/doc + teacher-vs-human precision/recall; decide the +25 go/no-go.
 4. **Then** generate the +25 dossiers and run them, then PR all 30.
 5. **Then** read the 2/3 tier (106) and re-check the 3-model panel.
 
@@ -101,6 +101,33 @@ pilot has **not yet been run** (no annotators recruited, no vendor quote).
 ---
 
 # Session log (newest first)
+
+## Session 13 — 2026-12-18 (O25 vendor secured: Shivakumar CA, ₹3,000/report incl GST)
+
+**Goal:** close O25's last unpriced item — the cost quote and the annotation vendor — so the pilot can run.
+
+**Done**
+- **Vendor quote received and agreed (WhatsApp, 2026-12-18).** Shivakumar CA: **₹3,000 per report,
+  including GST**, on a **5-report blind trial first**, with the rest after accuracy is verified
+  ("We can do it 3k including gst"). Payment: invoice to the user's company; the vendor deferred
+  invoicing ("we can do that later once work is done") — no advance needed.
+- Recorded the vendor + price in `docs/roadmap.md` §4 O25 and this file.
+
+**Got wrong / flagged**
+1. **The session-11 pilot-cost guess (~$75–120) was ~10× off.** At ₹3,000/report the 5-report
+   trial is ₹15,000 (~$175) and the full 30-doc pilot is ₹90,000 (~$1,050). That guess was asserted
+   with no quote — the very gap O25 existed to close. *Lesson: do not price human labour until the
+   person doing the work has quoted it.*
+2. **"2 CA article assistants" became "1 CA firm".** O25 assumed hiring two article assistants; the
+   vendor who engaged is a CA practice ("this is something new to us"). One firm on all 5 is fine
+   for a shakedown (its job is instrument + hrs/doc), but human-vs-human IAA on the 5 would need a
+   second independent reader. Flag, not a blocker.
+
+**Open / next**
+- Draft + send the **data-handling terms** (promised in the deck, not yet written).
+- Generate + send the 5 dossiers (staged in `dossier/`; regenerate with
+  `--annotator shivakumar-ca --zip`), then `24_submit_gold.py` the fills and measure hrs/doc +
+  teacher-vs-human precision/recall on the 5 → decide the +25.
 
 ## Session 12 — 2026-12-08 (O25 Stage-1 tooling: dossier + PR submit + 30-doc selection)
 
