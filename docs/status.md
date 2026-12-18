@@ -1,8 +1,9 @@
 # Status — read this first
 
-Last updated: **2026-12-18**, session 13 (open). Next: **send Shivakumar CA the 5 shakedown
-dossiers** (₹3,000/report incl GST, agreed 2026-12-18), then `24_submit_gold.py` the fills and
-**measure hrs/doc + teacher-vs-human on the 5** to decide the +25 go/no-go.
+Last updated: **2026-12-18**, session 13 (closed). Next: **finish the email handoff** — rewrite the
+vendor instructions for email + draft the send-email, then email the 5 dossiers to Shivakumar CA
+(₹3,000/report incl GST, 5-report trial). On the fills back: `24_submit_gold.py` → measure hrs/doc
++ teacher-vs-human on the 5 → decide the +25.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3 D33 + §4 O25 →
 `docs/gold/GUIDELINE.md` → this file's session-12 log.
@@ -23,9 +24,10 @@ branch → PR). The 30-doc selection is pinned in `scripts/20_select_gold.py` (`
 
 # Where we are
 
-**One line:** O25 is now **vendor-secured** — Shivakumar CA quoted and agreed **₹3,000 per report
-including GST** (2026-12-18) on a **5-report blind trial first**, with the rest after accuracy is
-verified. Tooling is done; the 5 dossiers are the next thing out the door.
+**One line:** O25 is vendor-secured (Shivakumar CA, ₹3,000/report incl GST, 5-report trial) and the
+5 dossiers are packaged and ready. Handoff channel decided this session: **plain email** (no
+Drive/MCP). Left before sending: the email-flow vendor instructions, the send-email, and the
+data-handling terms — all deferred to tomorrow morning.
 
 ## State of each piece
 
@@ -63,11 +65,16 @@ verified. Tooling is done; the 5 dossiers are the next thing out the door.
 
 ## Next actions, in order
 
-1. **Draft + send the data-handling terms** (the deck promised "simple terms before you start" — still to send).
-2. **Generate + send Shivakumar CA the 5 dossiers** (`23_gold_entry.py dossier <doc_id> --annotator shivakumar-ca --zip`), label blind.
-3. **On the 5 fills**: `24_submit_gold.py` them, then **measure** hrs/doc + teacher-vs-human precision/recall; decide the +25 go/no-go.
-4. **Then** generate the +25 dossiers and run them, then PR all 30.
-5. **Then** read the 2/3 tier (106) and re-check the 3-model panel.
+1. **Rewrite `VENDOR-HOWTO.html` for the email flow** (current version assumes Drive upload) and
+   **draft the send-email** to Shivakumar CA.
+2. **Email the 5 dossiers** (zips already in `dossier/`): ~63 MB total, Gmail caps 25 MB/email →
+   3 emails or one WeTransfer link.
+3. **Send the data-handling terms** (still to draft; the deck promised "simple terms before you
+   start").
+4. **On the 5 fills back**: save locally → `24_submit_gold.py --dry-run` → `--fill ...` → measure
+   hrs/doc + teacher-vs-human precision/recall → decide the +25.
+5. **Then** generate the +25 dossiers and run them, then PR all 30; then read the 2/3 tier (106)
+   and re-check the 3-model panel.
 
 ## Traps paid for this session — do not re-learn
 
@@ -97,10 +104,40 @@ verified. Tooling is done; the 5 dossiers are the next thing out the door.
 - D29 verified: 2,292 listing rows; 2,026 in-window.
 - The 30-doc selection is **pinned but not yet human-reviewed**: sector labels are keyword-derived
   (44% "unknown" in the candidate pool) and the stratification is a proposal, not a locked decision.
+- **GDrive/MCP handoff is superseded by email (2026-12-18).** A `gdrive` MCP server is staged in
+  `~/.pi/agent/mcp.json` (`enabled: false`) and `docs/gold/GDRIVE-SETUP.md` + the Drive-version
+  `VENDOR-HOWTO.html` are committed — the human then chose the plain-email flow. The staged server
+  is inert; rewrite the HOWTO for email before sending, and remove or leave the staged server as
+  you prefer.
 
 ---
 
 # Session log (newest first)
+
+## Session 13 (cont.) — 2026-12-18 (file handoff: GDrive/MCP → email)
+
+**Goal:** decide how the CA receives the dossiers and returns fills.
+
+**Done**
+- Explored a Google Drive MCP for Pi: confirmed Pi is a generic MCP client; staged
+  `@asherjn/mcp-gdrive-service-account` in `~/.pi/agent/mcp.json` (`enabled: false`, key expected
+  at `~/.config/munim/gdrive-service-account.json`); validated with `pi mcp list` (listed, no error).
+- Wrote `docs/gold/GDRIVE-SETUP.md` (Google Cloud service-account steps) and
+  `docs/gold/VENDOR-HOWTO.html` (Drive-upload version). Committed `4c614fa`.
+- **Human chose the simpler email flow**: email the 5 zips out (~63 MB → 3 emails), the CA emails
+  back 5 tiny `.fill.json` files, `24_submit_gold.py --dry-run` then `--fill ...` ingests them.
+
+**Got wrong / flagged**
+1. **Stood up Drive/MCP infrastructure before confirming the simplest path.** Built the
+   service-account setup + two docs assuming a shared folder; only then did the human say email is
+   simpler. The staged MCP is inert and the two docs are superseded — cheap, but the order was
+   backwards. *Lesson: confirm the handoff channel (email vs link vs folder) before writing tooling
+   for it.*
+
+**Open / next (tomorrow morning)**
+- Rewrite `VENDOR-HOWTO.html` for the email flow; draft the send-email.
+- Email the 5 zips (3 emails / one link); send the data-handling terms.
+- On fills back: `--dry-run` then `--fill ...`; measure hrs/doc + teacher-vs-human on the 5.
 
 ## Session 13 — 2026-12-18 (O25 vendor secured: Shivakumar CA, ₹3,000/report incl GST)
 
