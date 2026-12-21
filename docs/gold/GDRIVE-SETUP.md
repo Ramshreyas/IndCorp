@@ -1,5 +1,10 @@
 # Google Drive shared folder + Pi MCP — setup
 
+> **Partly superseded 2026-12-21.** The shared folder is now `IndCorp/Gold/Shakedown` (the human's
+> own Drive, shared manually) and fills return by manual download + `24_submit_gold.py` — the MCP
+> service-account read path is not in use. Keep this only if you later want the agent to read the
+> folder directly.
+
 Goal: one shared folder `munim-annotations` that (a) you drop the 5 dossiers into,
 (b) Shivakumar CA uploads the completed `.fill.json` files into, and (c) the agent reads
 directly through a Google Drive MCP server.

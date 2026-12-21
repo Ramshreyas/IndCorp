@@ -1,5 +1,9 @@
 # Send-email to Shivakumar CA — 5-document trial (draft)
 
+> **Superseded 2026-12-21.** The handoff moved to Google Drive (`IndCorp/Gold/Shakedown`). Use
+> `docs/gold/SHARE-NOTE.txt` (send-note) + `docs/gold/VENDOR-HOWTO.html` (Drive flow) instead. This
+> email draft is kept for history only.
+
 Drafted 2026-12-18. Fill in `[CA email]` (from WhatsApp), `[Your name]`, and `[Company]`, then send.
 The 5 zips live in `dossier/` as `<doc_id>__shivakumar-ca.zip` (63 MB total).
 

@@ -1,0 +1,23 @@
+Sir,
+
+As discussed, I have shared the Google Drive folder for the 5-document blind trial — Rs 3,000 per report including GST, with the remaining reports after the accuracy review.
+
+Folder link: [folder link]
+
+Inside the folder:
+• 5 zip files (one per company, each containing index.html and source.pdf)
+• "How to fill and return" instructions (open in Chrome)
+• Simple data-handling terms
+
+How to proceed:
+1. Download each zip and unzip it on your computer.
+2. Open index.html in Chrome or Edge. Please do not fill the form inside Google Drive's preview — it will not save the work.
+3. For every field, enter the value, the page number, and the exact sentence copied from the page. Where the document does not disclose a figure, mark "not disclosed" — please never guess.
+4. Click "Finish & submit" — it saves a .fill.json file.
+5. Upload the 5 .fill.json files into the "fills-shivakumar-ca" subfolder, along with a one-line note of roughly how long each company took.
+
+Please let me know if anything is unclear — I am happy to walk through one document together on a call.
+
+Thank you,
+[Your name]
+[Company]
