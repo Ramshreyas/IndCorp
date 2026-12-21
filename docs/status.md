@@ -149,6 +149,10 @@ send it.
    autosave + download. A real trap that would have cost the CA hours if the HOWTO hadn't warned.
 3. **`zips/` vs `dossier/`** — the send docs and status still said `dossier/`; the zips actually
    live in `zips/`. Path references in docs go stale.
+4. **Push auth: the HTTPS remote had no working credential helper** (VSCode's git socket wasn't
+   available; anonymous write denied). `gh` is authenticated with git-protocol `ssh` and the
+   `id_ed25519` key works — switched `origin` to `git@github.com:Ramshreyas/IndCorp.git` and pushed.
+   Leave the remote as SSH.
 
 **Open / next**
 - Confirm the 5 zips are in the shared folder and the `fills-shivakumar-ca` subfolder exists.
