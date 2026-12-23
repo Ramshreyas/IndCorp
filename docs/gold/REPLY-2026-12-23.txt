@@ -1,0 +1,5 @@
+Thank you Sir. Received the two files — Waaree and Le Travenues — the format is correct and both pass validation. Please have Nikitha upload the remaining three, plus a rough note of how long each company took.
+
+Two small points for the remaining three: (1) where the document shows [●], record it only in the placeholders box — do not also tick document does not disclose, and don’t add a placeholder where a real value is given, e.g. the share count. Tick document does not disclose only when the document states nothing for that field at all — for example, if the Objects of the Issue table shows an amount for an item but gives no total project cost anywhere, tick not disclosed for total project cost; a [●] is not a gap, it is a placeholder because the document says the value will be fixed later; (2) in Le Travenues, please check the FY2021 revenue figure — it should be 1,355.66, not 1,355.60.
+
+I’ve noted the page numbering point — that was our instruction, so I’ll normalise the printed source-document page numbers on our side; no need for Nikitha to redo those.
