@@ -292,16 +292,86 @@ def _group_of(path: str) -> str:
 # --- value parsing --------------------------------------------------------
 
 
+def _parse_number(raw: typing.Any) -> Decimal:
+    """Parse a human-entered numeric string into Decimal.
+
+    Annotators type figures exactly as printed: thousands separators (`1,200.00`), accounting
+    negatives (`(210.94)`), unicode minus signs, and occasional currency prefixes. Rejecting
+    those is a tooling bug, not an annotation error — normalize before handing to Decimal.
+    """
+    s = str(raw).strip().replace("\u00a0", " ")
+    neg = False
+    if len(s) >= 2 and ((s[0], s[-1]) in (("(", ")"), ("\uff08", "\uff09"))):
+        neg = True
+        s = s[1:-1].strip()
+    s = s.replace(",", "").replace(" ", "").replace("_", "")
+    for prefix in ("₹", "Rs.", "Rs", "INR", "inr", "$", "USD", "usd", "€", "EUR", "eur", "£", "GBP", "gbp"):
+        if s.startswith(prefix):
+            s = s[len(prefix) :]
+            break
+    s = s.replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
+    if s.endswith("-"):
+        neg = True
+        s = s[:-1]
+    d = Decimal(s)
+    return -abs(d) if neg else d
+
+
+def _norm_pointer(raw: str) -> str | None:
+    """Accept `/a/b/0` or `a.b[0]` and return a JSON Pointer; None if it is not a path."""
+    s = (raw or "").strip()
+    if not s:
+        return None
+    if s.startswith("/"):
+        return s if re.fullmatch(r"^(/[^/]+)*$", s) else None
+    if re.fullmatch(r"[A-Za-z_]\w*(\[\d+\])?(\.[A-Za-z_]\w*(\[\d+\])?)*", s):
+        return _to_pointer(s)
+    return None
+
+
+def _pointer_is_schema_path(pointer: str) -> bool:
+    """True when the pointer names an actual schema leaf path (not just any word)."""
+    if not pointer or pointer == "/":
+        return False
+    segs = [seg for seg in pointer.strip("/").split("/") if seg]
+    model: type[BaseModel] = DRHPExtraction
+    i = 0
+    while i < len(segs):
+        seg = segs[i]
+        if seg.isdigit():
+            i += 1
+            continue
+        if seg not in model.model_fields:
+            return False
+        kind, payload = _classify(model.model_fields[seg].annotation)
+        if kind == "model":
+            model = payload
+        elif kind == "list":
+            ikind, ipayload = payload
+            if ikind == "model":
+                model = ipayload
+            else:
+                return i == len(segs) - 1
+        else:
+            return i == len(segs) - 1
+        i += 1
+    return True
+
+
 def _parse_value(kind: str, raw: typing.Any) -> typing.Any:
     if kind == "money":
         d = raw if isinstance(raw, dict) else {}
+        # A money row with no amount fields at all (only the form's default currency) is
+        # untouched, not a value. Leave it absent so it is not mistaken for an extracted leaf.
+        if not any(d.get(k) not in (None, "") for k in ("value_crore", "source_value", "source_unit", "source_repr")):
+            return None
         kw: dict[str, typing.Any] = {}
         if d.get("currency"):
             kw["currency"] = str(d["currency"]).strip()
         if d.get("value_crore") not in (None, ""):
-            kw["value_crore"] = Decimal(str(d["value_crore"]))
+            kw["value_crore"] = _parse_number(d["value_crore"])
         if d.get("source_value") not in (None, ""):
-            kw["source_value"] = Decimal(str(d["source_value"]))
+            kw["source_value"] = _parse_number(d["source_value"])
         if d.get("source_unit"):
             kw["source_unit"] = str(d["source_unit"]).strip()
         if d.get("source_repr"):
@@ -315,9 +385,9 @@ def _parse_value(kind: str, raw: typing.Any) -> typing.Any:
     if kind == "bool":
         return s.lower() in ("true", "1", "yes", "y")
     if kind == "int":
-        return int(s)
+        return int(_parse_number(s))
     if kind == "decimal":
-        return Decimal(s)
+        return _parse_number(s)
     if kind == "date":
         return date.fromisoformat(s)
     return s  # str / enum
@@ -331,6 +401,8 @@ def _set_flat(data: dict, path: str, kind: str, raw: typing.Any) -> None:
     cur: typing.Any = data
     cur_model: type[BaseModel] | None = DRHPExtraction
     value = _parse_value(kind, raw)
+    if kind == "money" and value is None:
+        return  # untouched money row (only the form's default currency) — leave the default
     i = 0
     while i < len(segs):
         seg = segs[i]
@@ -385,7 +457,7 @@ def _evidence_from(rows: list[dict]) -> dict[str, _schema.Span]:
             if page:
                 span["page"] = int(page)
             if quote:
-                span["quote"] = quote
+                span["quote"] = quote[:400]  # Span.quote max_length=400 (UI enforces too)
             if r.get("section"):
                 span["section"] = str(r["section"])
             ev[_to_pointer(r["path"])] = _schema.Span(**span)
@@ -449,7 +521,7 @@ def reconstruct_gold_label(doc: dict) -> GoldLabel:
     gaps = doc.get("gaps", [])
     gap_models = []
     for g in gaps:
-        pointer = g.get("pointer") or _to_pointer(g.get("path", ""))
+        pointer = _norm_pointer(g.get("pointer") or g.get("path", ""))
         if not pointer or pointer == "/":
             continue
         gap_models.append(
@@ -463,11 +535,25 @@ def reconstruct_gold_label(doc: dict) -> GoldLabel:
 
     placeholders = doc.get("placeholders", [])
     ph_models = []
+    merged: list[dict] = []
     for ph in placeholders:
-        pointer = ph.get("pointer") or ""
-        if not pointer or pointer == "/":
-            continue
-        kw = {"pointer": pointer, "token": "bullet"}
+        raw_ptr = str(ph.get("pointer") or "").strip()
+        pointer = _norm_pointer(raw_ptr)
+        if pointer and pointer != "/" and _pointer_is_schema_path(pointer):
+            merged.append(
+                {
+                    "pointer": pointer,
+                    "page": ph.get("page"),
+                    "quote": str(ph.get("quote") or "").strip(),
+                }
+            )
+        elif merged and raw_ptr:
+            # A wrapped quote pasted into the line-based box arrives as extra lines; fold them
+            # back into the preceding placeholder rather than treating words as pointers.
+            prev = merged[-1]
+            prev["quote"] = (prev["quote"] + " " + raw_ptr).strip()
+    for ph in merged:
+        kw = {"pointer": ph["pointer"], "token": "bullet"}
         if ph.get("page"):
             kw["page"] = int(ph["page"])
         if ph.get("quote"):
@@ -816,7 +902,10 @@ _JS = r"""
 function moneyVal(row){
   const o={};
   row.querySelectorAll('.money input,.money select').forEach(e=>{if(e.value.trim())o[e.dataset.k]=e.value.trim();});
-  return o;
+  // Currency has a default of INR; it is not a value on its own. Treat a row that has nothing
+  // but the default currency as untouched, otherwise every money row counts as "filled".
+  const hasAmount=Object.keys(o).some(k=>k!=='currency');
+  return hasAmount?o:{};
 }
 function rowVal(row){
   const k=row.dataset.kind;
@@ -936,10 +1025,18 @@ function buildFill(){
     if(m)gaps.push({pointer:m[1],reason:(m[2]||'not_disclosed').trim(),note:(m[3]||'').trim()});
   });
   const phs=[];
+  const knownPaths=new Set([...document.querySelectorAll('.row')].map(r=>'/'+ptr(r.dataset.path)));
   document.getElementById('placeholders').value.split('\n').forEach(l=>{
     const t=l.trim();if(!t)return;
     const p=t.split('|');
-    if(p.length>=1&&p[0].trim())phs.push({pointer:p[0].trim(),page:(p[1]||'').trim(),quote:(p.slice(2).join('|')||'').trim()});
+    const head=(p[0]||'').trim();
+    const pointer=head.startsWith('/')?head:('/'+head.replace(/\[(\d+)\]/g,'.$1').split('.').join('/'));
+    if(knownPaths.has(pointer)){
+      phs.push({pointer:pointer,page:(p[1]||'').trim(),quote:(p.slice(2).join('|')||'').trim()});
+    }else if(phs.length){
+      const last=phs[phs.length-1];
+      last.quote=(last.quote?last.quote+' ':'')+t;
+    }
   });
   return {doc_id:DOCID,annotator:document.getElementById('annotator').value,
           schema_version:document.getElementById('sver').value,
@@ -1201,7 +1298,7 @@ def _render_row(r: dict) -> str:
         f'<div class="d">{d}</div>'
         f'{hint_html}'
         f'<div>{val_html} <input class="pg" placeholder="page"> </div>'
-        f'<input class="qt" placeholder="verbatim quote (≤400 chars)">'
+        f'<input class="qt" maxlength="400" placeholder="verbatim quote (≤400 chars)">'
         f'<div class="gapwrap"><label><input type="checkbox" class="gapchk"> '
         f'document does not disclose → record gap</label></div>'
         "</div>"

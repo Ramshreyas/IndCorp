@@ -127,7 +127,12 @@ def missing_evidence(extraction: DRHPExtraction) -> list[str]:
                 missing.append(ptr)
             return
         if isinstance(node, BaseModel):
-            for name, field in type(node).model_fields.items():
+            # An optional sub-model filled by the annotator has `None` on the all-defaults
+            # reference; compare its leaves against a fresh default instance of the same model,
+            # not against None (which would flag every defaulted leaf as missing evidence).
+            if not isinstance(refnode, type(node)):
+                refnode = type(node)()
+            for name, _field in type(node).model_fields.items():
                 if name in exclude:
                     continue
                 walk(getattr(node, name), getattr(refnode, name, None), f"{ptr}/{name}")
