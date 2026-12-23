@@ -1,0 +1,3 @@
+Thank you Nikitha — yes, that is completely fine. You did exactly the right thing: those four fields show [●], so they belong in the placeholders box. The untouched 4 count was a display issue in our form (it was not counting entries in the placeholders box), not a mistake on your side.
+
+Leaving them as untouched while listing them in the placeholders box is fine — you do not need to tick document does not disclose for them. If you already ticked both, that is also okay; we will treat the placeholder entry as the answer. No need to redo anything. We have fixed the form counter for future documents; for the remaining three, the counter may still show untouched for [●] fields — please just leave those as they are and record them in the placeholders box.

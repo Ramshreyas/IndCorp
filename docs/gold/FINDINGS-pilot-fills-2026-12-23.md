@@ -69,8 +69,11 @@ blind form. The extraction is broadly right, with the teacher-vs-human differenc
   the Dec-2022 nine-month column. **OBSERVED:** values match the annexure tables
   (`4,910.21 | 5,012.50 | 3,795.80 | 1,355.66`; `657.12 | 233.96 | (210.94) | 75.33`;
   `4,371.27 | 3,737.64 | 3,426.86 | 299.38` million), except one typo: revenue FY2021 entered
-  `1,355.6` vs source `1,355.66`. **JUDGEMENT:** human recall is better than teacher here;
-  record the difference, do not call it teacher error against a blank summary.
+  `1,355.6` vs source `1,355.66`. **Correction agreed 2026-12-23:** Nikitha confirmed the typo
+  by WhatsApp; she does not need to re-export, we will correct `1,355.6 → 1,355.66` on our end
+  when importing and record the correction in the label notes (keep the original fill intact).
+  **JUDGEMENT:** human recall is better than teacher here; record the difference, do not call
+  it teacher error against a blank summary.
 - **le-travenues authorised capital:** human entered ₹501,700,000 (total authorised incl.
   10,000 preference shares) from printed p258; teacher entered ₹501,600,000 (equity only) from
   the Capital Structure table. **OBSERVED:** p258 says authorised capital was "increased ... to
