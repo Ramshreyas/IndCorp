@@ -764,7 +764,7 @@ def _render_dossier(
         f'<h1>{_esc(doc_id)}</h1>',
         f'<p>Schema v{GOLD_SCHEMA_VERSION} · source <a href="source.pdf">PDF</a> ({len(pages)} pages)</p>',
         '<div id="tally">filled <b id="n">0</b> · gaps <b id="g">0</b> · '
-        'untouched <b id="u">0</b> '
+        'placeholders <b id="p">0</b> · untouched <b id="u">0</b> '
         '<span id="donebadge" class="badge" style="display:none">✔ complete</span> · '
         '<input id="fq" placeholder="filter fields..." oninput="filter()"> · '
         f'annotator <input id="annotator" style="width:130px" placeholder="your id" value="{_esc(annotator)}"> '
@@ -926,15 +926,30 @@ function syncRow(row){
   row.dataset.state=gap?'gap':(rowHas(row)?'filled':'');
   row.classList.toggle('gaprow',gap);
 }
+function placeholderPointers(){
+  const known=new Set([...document.querySelectorAll('.row')].map(r=>'/'+ptr(r.dataset.path)));
+  const out=new Set();
+  document.getElementById('placeholders').value.split('\n').forEach(l=>{
+    const t=l.trim();if(!t)return;
+    const head=(t.split('|')[0]||'').trim();
+    const pointer=head.startsWith('/')?head:('/'+head.replace(/\[(\d+)\]/g,'.$1').split('.').join('/'));
+    if(known.has(pointer))out.add(pointer);
+  });
+  return out;
+}
 function tally(){
-  let f=0,g=0,u=0;
+  const phs=placeholderPointers();
+  let f=0,g=0,p=0,u=0;
   document.querySelectorAll('.row').forEach(r=>{
     syncRow(r);
     const s=r.dataset.state;
-    if(s==='gap')g++;else if(s==='filled')f++;else u++;
+    if(s==='gap')g++;else if(s==='filled')f++;
+    else if(phs.has('/'+ptr(r.dataset.path)))p++;
+    else u++;
   });
   document.getElementById('n').textContent=f;
   document.getElementById('g').textContent=g;
+  document.getElementById('p').textContent=p;
   document.getElementById('u').textContent=u;
   document.getElementById('donebadge').style.display=u===0?'inline-block':'none';
 }
@@ -1224,7 +1239,7 @@ def _render_form(doc_id: str, rows: list[dict]) -> str:
         f'<h1>Gold label — {_esc(doc_id)}</h1>',
         f'<p>Schema v{GOLD_SCHEMA_VERSION} · PDF <a href="file://{pdf}">{Path(pdf).name}</a></p>',
         '<div id="tally">filled <b id="n">0</b> · gaps <b id="g">0</b> · '
-        'untouched <b id="u">0</b> '
+        'placeholders <b id="p">0</b> · untouched <b id="u">0</b> '
         '<span id="donebadge" class="badge" style="display:none">✔ complete</span> · '
         '<input id="fq" placeholder="filter fields..." oninput="filter()"> · '
         'annotator <input id="annotator" style="width:120px" value="human"> '

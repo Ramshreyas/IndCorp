@@ -148,6 +148,8 @@ Drive `fills-shivakumar-ca/` folder and answer whether they are what we asked fo
    the CA typed printed footers. Needs a normalization decision before scoring.
 4. `value_crore` blank on most money rows — noted, not auto-derived yet.
 
+**Correction (2026-12-23, from the annotator):** the `[●]` gap+placeholder double-marking was *not* the CA's misunderstanding — the dossier's top tally ignored entries in the placeholders box, so a `[●]` recorded only as a placeholder still showed as `untouched 4`; Nikitha ticked the gap box to clear it. The dossier tally now counts placeholder pointers (`p` counter) so rows listed as placeholders are no longer untouched; tell the CA leaving them untouched is fine and no gap tick is needed. The `offer.offer_for_sale_shares` stray placeholder remains a genuine stray entry.
+
 **Open / next**
 - Reply to Shivakumar CA; ask for remaining 3 fills + rough mins/doc.
 - Normalise page numbers on the 2 fills; decide `value_crore` derivation; then `--fill`/PR.

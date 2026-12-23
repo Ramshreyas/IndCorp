@@ -42,16 +42,21 @@ blind form. The extraction is broadly right, with the teacher-vs-human differenc
    crore is the product contract. **DERIVED:** either auto-derive `value_crore` deterministically
    from `source_value` × `source_unit` (INR only) in the dossier/importer, or make the UI
    require it. Do not invent a rate.
-3. **`[●]` vs gap double-marking and stray placeholders.** **OBSERVED.** In le-travenues,
+3. **`[●]` vs gap double-marking — caused by a dossier tally bug, not the annotator.**
+   **OBSERVED (annotator feedback 2026-12-23):** Nikitha recorded the `[●]` fields in the
+   placeholders box first. The dossier's top tally only counts per-row filled/gap state and
+   ignored placeholder lines, so it showed `untouched 4`; she then ticked the gap box to make
+   the counter clear. **OBSERVED (fills):** in le-travenues,
    `offer.total_issue_shares`, `offer.price_band_low_rupees` and `offer.price_band_high_rupees`
    are both gap-marked and placeholder-listed; `offer.offer_for_sale_shares` has a real value
-   `66677674` *and* a placeholder entry. In waaree, `offer.total_issue_shares`,
+   `66677674` *and* a placeholder entry (stray). In waaree, `offer.total_issue_shares`,
    `offer.fresh_issue_shares`, `offer.price_band_low_rupees` and
-   `offer.price_band_high_rupees` are both gap-marked and placeholder-listed. **JUDGEMENT:**
-   tell the CA: a printed `[●]` is a placeholder, not a "not disclosed" gap; never put a
-   placeholder on a field that has a real value. The placeholder textarea also needs one
-   pointer per line (the CA pasted wrapped lines, producing 31/26 raw entries → 10/9 real
-   placeholders after continuation-line merging).
+   `offer.price_band_high_rupees` are both gap-marked and placeholder-listed. **FIXED
+   2026-12-23:** the dossier tally now counts placeholder-box pointers as accounted (`p`
+   counter) so those rows no longer show as untouched. **JUDGEMENT:** tell the CA that
+   leaving those rows untouched while listing placeholders is fine; no need to also tick gap.
+   The placeholder textarea also needs one pointer per line (the CA pasted wrapped lines,
+   producing 31/26 raw entries → 10/9 real placeholders after continuation-line merging).
 4. **No time-per-doc note.** **OBSERVED.** Neither fill nor the upload zip contains a
    hrs/doc note, which the SHARE-NOTE asked for. **DERIVED:** ask Shivakumar CA (or Nikitha)
    for rough minutes per document before computing hrs/doc.
