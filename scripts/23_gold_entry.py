@@ -26,7 +26,7 @@ import typing
 import zipfile
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from pathlib import Path
 
@@ -358,6 +358,18 @@ def _pointer_is_schema_path(pointer: str) -> bool:
     return True
 
 
+# Scale factor to canonical INR crore (1 crore = 10^7 rupees). Unit scaling within INR is
+# exact arithmetic, not a cross-currency conversion — the schema's "never convert" rule (v0.4,
+# G2) forbids inventing an exchange rate, which this never does.
+_UNIT_TO_CRORE: dict[str, Decimal] = {
+    "whole": Decimal("0.0000001"),  # rupees -> crore (divide by 10^7)
+    "lakh": Decimal("0.01"),  # 1 crore = 100 lakh
+    "million": Decimal("0.1"),  # 1 crore = 10 million
+    "crore": Decimal("1"),
+    "billion": Decimal("100"),  # 1 billion = 100 crore
+}
+
+
 def _parse_value(kind: str, raw: typing.Any) -> typing.Any:
     if kind == "money":
         d = raw if isinstance(raw, dict) else {}
@@ -376,6 +388,16 @@ def _parse_value(kind: str, raw: typing.Any) -> typing.Any:
             kw["source_unit"] = str(d["source_unit"]).strip()
         if d.get("source_repr"):
             kw["source_repr"] = str(d["source_repr"]).strip()
+        # Auto-derive canonical INR crore when the annotator left it blank (the dossier told
+        # them to leave non-crore units blank). Only for INR and a known unit; foreign currency
+        # or an unknown unit stays None — never invent a rate. Rounded to 4 dp of a crore
+        # (the schema's `decimal_places=4`); `source_value` keeps the exact printed figure.
+        if kw.get("value_crore") is None and kw.get("source_value") is not None:
+            factor = _UNIT_TO_CRORE.get(kw.get("source_unit", "unknown"))
+            if factor is not None and kw.get("currency", "INR") == "INR":
+                kw["value_crore"] = (kw["source_value"] * factor).quantize(
+                    Decimal("0.0001"), rounding=ROUND_HALF_UP
+                )
         return _schema.Money(**kw)
     if kind == "str_list":
         if isinstance(raw, list):
@@ -518,21 +540,10 @@ def reconstruct_gold_label(doc: dict) -> GoldLabel:
     rows = doc.get("rows", [])
     extraction = _build_extraction(rows)
     extraction.evidence = _evidence_from(rows)
-    gaps = doc.get("gaps", [])
-    gap_models = []
-    for g in gaps:
-        pointer = _norm_pointer(g.get("pointer") or g.get("path", ""))
-        if not pointer or pointer == "/":
-            continue
-        gap_models.append(
-            _schema.DisclosureGap(
-                pointer=pointer,
-                reason=g.get("reason", "not_disclosed"),
-                note=(g.get("note") or "")[:400],
-            )
-        )
-    extraction.disclosure_gaps = gap_models
 
+    # Parse placeholders first: a field recorded as a [●] placeholder is disclosed-but-redacted,
+    # which is the more specific signal when the (now-fixed) dossier tally also led the annotator
+    # to tick the gap box for the same field. "Placeholder wins" — drop the duplicate gap.
     placeholders = doc.get("placeholders", [])
     ph_models = []
     merged: list[dict] = []
@@ -552,6 +563,25 @@ def reconstruct_gold_label(doc: dict) -> GoldLabel:
             # back into the preceding placeholder rather than treating words as pointers.
             prev = merged[-1]
             prev["quote"] = (prev["quote"] + " " + raw_ptr).strip()
+    placeholder_ptrs = {m["pointer"] for m in merged}
+
+    gaps = doc.get("gaps", [])
+    gap_models = []
+    for g in gaps:
+        pointer = _norm_pointer(g.get("pointer") or g.get("path", ""))
+        if not pointer or pointer == "/":
+            continue
+        if pointer in placeholder_ptrs:
+            continue  # placeholder wins over the duplicate gap tick
+        gap_models.append(
+            _schema.DisclosureGap(
+                pointer=pointer,
+                reason=g.get("reason", "not_disclosed"),
+                note=(g.get("note") or "")[:400],
+            )
+        )
+    extraction.disclosure_gaps = gap_models
+
     for ph in merged:
         kw = {"pointer": ph["pointer"], "token": "bullet"}
         if ph.get("page"):

@@ -132,17 +132,21 @@ def submit(
         if not dry_run:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(payload)
+        # Report the *reconstructed* label's counts (empty money rows are dropped, and a gap on
+        # a placeholder pointer loses to the placeholder), not the raw fill row/gap lists.
+        n_evidenced = len(label.extraction.evidence)
+        n_gaps = len(label.extraction.disclosure_gaps)
         accepted.append(
             {
                 "path": out,
                 "doc_id": label.doc_id,
                 "annotator": label.annotator,
-                "rows": len(doc.get("rows", [])),
-                "gaps": len(doc.get("gaps", [])),
+                "rows": n_evidenced,
+                "gaps": n_gaps,
                 "sha256": hashlib.sha256(payload.encode()).hexdigest(),
             }
         )
-        console.print(f"[green]✓[/green] {name} -> {out.relative_to(REPO)} ({len(doc.get('rows', []))} rows)")
+        console.print(f"[green]✓[/green] {name} -> {out.relative_to(REPO)} ({n_evidenced} leaves, {n_gaps} gaps)")
 
     for name, why in rejected:
         console.print(f"[red]✗[/red] {name}: {why}")

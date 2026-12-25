@@ -182,3 +182,70 @@ def test_continuation_words_are_not_treated_as_placeholder_pointers(entry):
     label = entry.reconstruct_gold_label(doc)
     assert [p.pointer for p in label.extraction.placeholders] == ["/offer/total_issue_crore"]
     assert "each" in label.extraction.placeholders[0].quote
+
+
+def test_value_crore_is_auto_derived_from_source_unit(entry):
+    """INR unit scaling is exact; derive canonical crore when the annotator left it blank."""
+    from decimal import Decimal
+
+    def money(value):
+        doc = {
+            "doc_id": "x",
+            "annotator": "ca",
+            "rows": [
+                {"path": "offer.fresh_issue_crore", "kind": "money", "value": value, "page": 1, "quote": "q"}
+            ],
+            "gaps": [],
+            "placeholders": [],
+            "notes": "",
+        }
+        return entry.reconstruct_gold_label(doc).extraction.offer.fresh_issue_crore
+
+    m = money({"source_value": "30,000", "source_unit": "million", "currency": "INR"})
+    assert m.value_crore == Decimal("3000.0000")  # 30,000 million = 3,000 crore
+    m = money({"source_value": "78,195,752,730", "source_unit": "whole", "currency": "INR"})
+    assert m.value_crore == Decimal("7819.5753")  # rupees -> crore, rounded to 4 dp
+    m = money({"source_value": "50", "source_unit": "lakh", "currency": "INR"})
+    assert m.value_crore == Decimal("0.5000")  # 50 lakh = 0.5 crore
+    # An explicit value_crore is never overwritten.
+    m = money({"value_crore": "123", "source_value": "30,000", "source_unit": "million", "currency": "INR"})
+    assert m.value_crore == Decimal("123")
+
+
+def test_value_crore_is_not_derived_for_foreign_or_unknown_unit(entry):
+    """Never invent a rate: non-INR currency or an unknown unit leaves value_crore None."""
+    def money(value):
+        doc = {
+            "doc_id": "x",
+            "annotator": "ca",
+            "rows": [
+                {"path": "offer.fresh_issue_crore", "kind": "money", "value": value, "page": 1, "quote": "q"}
+            ],
+            "gaps": [],
+            "placeholders": [],
+            "notes": "",
+        }
+        return entry.reconstruct_gold_label(doc).extraction.offer.fresh_issue_crore
+
+    assert money({"source_value": "5.97", "source_unit": "million", "currency": "AED"}).value_crore is None
+    assert money({"source_value": "100", "source_unit": "unknown", "currency": "INR"}).value_crore is None
+
+
+def test_gap_on_placeholder_pointer_is_dropped(entry):
+    """A [●] placeholder is disclosed-but-redacted; the duplicate gap tick loses (placeholder wins)."""
+    doc = {
+        "doc_id": "x",
+        "annotator": "ca",
+        "rows": [],
+        "gaps": [
+            {"pointer": "/offer/total_issue_shares", "reason": "not_disclosed"},
+            {"pointer": "/offer/price_band_low_rupees", "reason": "not_disclosed"},
+        ],
+        "placeholders": [
+            {"pointer": "offer.total_issue_shares", "page": "1", "quote": "Up to [●]"},
+        ],
+        "notes": "",
+    }
+    label = entry.reconstruct_gold_label(doc)
+    assert [g.pointer for g in label.extraction.disclosure_gaps] == ["/offer/price_band_low_rupees"]
+    assert [p.pointer for p in label.extraction.placeholders] == ["/offer/total_issue_shares"]
