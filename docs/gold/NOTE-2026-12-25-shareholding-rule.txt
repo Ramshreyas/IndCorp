@@ -1,6 +1,11 @@
-Shareholding rule (for the remaining 25 reports)
+First five reports — thank you, and one note
 
-Every DRHP summary shareholding table lists the same three categories:
+Thank you for the first five reports. They were careful, complete, and very
+close to what we need. We checked them against the source documents, and we
+noticed only one thing to flag for the next batch.
+
+The shareholding table. Every DRHP summary shareholding table lists the same
+three categories:
 
   (A) Promoter and Promoter Group
   (B) Public
@@ -15,8 +20,8 @@ entirely:
 Only enter the categories that actually hold shares (more than 0%). The zero
 categories are part of the standard table format, not part of the holding.
 
-We have already applied this to the first 5 reports on our side, so nothing
+We have already applied this to the first five reports on our side, so nothing
 needs to be redone there. The remaining 25 will come with this rule already
 written into the instructions.
 
-Thanks for the careful work on the first five.
+Thanks again for the careful work.
