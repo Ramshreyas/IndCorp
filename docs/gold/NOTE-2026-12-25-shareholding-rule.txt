@@ -1,0 +1,22 @@
+Shareholding rule (for the remaining 25 reports)
+
+Every DRHP summary shareholding table lists the same three categories:
+
+  (A) Promoter and Promoter Group
+  (B) Public
+  (C) Non-Promoter-Non-Public
+
+When a category holds nothing (the table shows "-" or "0"), leave it out
+entirely:
+
+  - do not enter a row for it, and
+  - do not tick "document does not disclose"
+
+Only enter the categories that actually hold shares (more than 0%). The zero
+categories are part of the standard table format, not part of the holding.
+
+We have already applied this to the first 5 reports on our side, so nothing
+needs to be redone there. The remaining 25 will come with this rule already
+written into the instructions.
+
+Thanks for the careful work on the first five.

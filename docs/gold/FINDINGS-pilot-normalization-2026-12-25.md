@@ -66,22 +66,18 @@ cells (`"As at March 31," / "2022"`). No page-offset error remains.
   1,355.66; recorded in the label notes.
 - **le-travenues stray placeholder**: `offer.offer_for_sale_shares` is filled (66,677,674) *and*
   had a placeholder line; the placeholder (+2 wrapped continuation lines) is removed, value kept.
-- **waaree `shareholding[2]`** ("Non PromoterNon Public", gap-marked `pre_issue_pct`): row and its
-  gap removed — FINDINGS §3 "omit zero categories".
-- **belstar `shareholding[2]`** ("Non PromoterNon Public", `pre_issue_pct` = 0): row removed.
-  **JUDGEMENT** — an extension of FINDINGS §3 to belstar, which was not in hand when it was
-  written: the summary table (p106) shows the category all-zero (`0`), so it is the same zero
-  category and contributes nothing. belstar's annotator transcribed `0` faithfully (not a gap), so
-  this is stricter than the waaree case; flagged for human review.
+- **Shareholding zero categories, uniformly.** **OBSERVED** every summary table lists all three
+  SEBI categories and prints the zero ones as `-` (or `0` in belstar). **DECISION (human-confirmed
+  2026-12-25):** `shareholding[]` is the *non-zero distribution* — omit zero categories as both
+  rows and gaps (locked as GUIDELINE §6). Applied: waaree `[2]` row+gap dropped; belstar `[2]` row
+  dropped; the 10 gap-marks dropped (bajaj `[1]+[2]`, bazaar `[2]`, le-travenues `[1]+[2]`).
+  "Not disclosed" is false for a category the table lists.
 
 ## 5. Open items before the +25
 
 1. **hrs/doc** — still missing; ask Shivakumar CA for rough minutes per document.
-2. **Gap-marked zero categories** left untouched: bazaar `shareholding[2]`, bajaj
-   `shareholding[1]+[2]`, le-travenues `shareholding[1]+[2]` are gap-marked ("not_disclosed") but
-   the summary tables show those categories as `-`/zero. Whether a zero category is "absent" (gap)
-   or "disclosed as zero" (omit) is a GUIDELINE question to lock before the +25, not retro-fixed
-   in the shakedown.
-3. **Dossier HOWTO money rule** — fix "leave value_crore blank for non-crore units" to match the
+2. **Dossier HOWTO money rule** — fix "leave value_crore blank for non-crore units" to match the
    new auto-derivation (or make the dossier JS derive it), before regenerating the +25 dossiers.
+3. **Send the shareholding note** — `docs/gold/NOTE-2026-12-25-shareholding-rule.txt` to Nikitha
+   (states the zero-category rule and that the +25 follow it).
 4. **Teacher-vs-human measurement** — run after the labels land (see status).

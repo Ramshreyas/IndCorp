@@ -1,6 +1,7 @@
 # Reference-label guideline (teacher extraction + human spot-check)
 
-Version 0.2 (2026-12-07). Applies to schema **v0.11.0** (`docs/schema/v0.11/drhp.py`).
+Version 0.3 (2026-12-25). Applies to schema **v0.11.0** (`docs/schema/v0.11/drhp.py`).
+v0.3 adds the shareholding zero-category rule to §6 (session 17).
 **Amended by D33:** the reference standard is a frontier teacher's extraction, not human gold;
 a human spot-check measures the teacher's error rate. The field-semantics rules below (§3–§9)
 govern both the teacher prompt and the human who checks the teacher.
@@ -109,6 +110,12 @@ Two distinct histories, do not conflate them:
   allotments, buy-backs, bonus issues, sub-divisions. Fill `event_type`, `event_date`,
   `shares`, `face_value_rupees`, `issue_price_rupees`, `allottees`, `ratio` (e.g. "1:25"),
   `shares_after`.
+- `shareholding[]` is the **non-zero distribution** — the categories that actually hold shares.
+  The SEBI summary table always lists three categories — (A) Promoter and Promoter Group,
+  (B) Public, (C) Non-Promoter-Non-Public — and prints the zero categories as `-` (or `0`).
+  Those are **disclosed-but-empty**: omit them (neither a `ShareholdingLine` row nor a
+  `DisclosureGap`). "Not disclosed" is false for a category the table lists; only enter the
+  categories with a holding > 0.
 
 ## 7. Financials
 

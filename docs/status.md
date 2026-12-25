@@ -1,8 +1,8 @@
 # Status — read this first
 
-Last updated: **2026-12-25**, session 17. Next: **ship the 5 normalised pilot labels** — confirm
-the belstar shareholding judgement, get the hrs/doc note, then `24_submit_gold.py --fill` → PR and
-measure teacher-vs-human.
+Last updated: **2026-12-25**, session 17. Next: **ship the 5 normalised pilot labels** — send the
+shareholding note to the CA, get the hrs/doc note, then `24_submit_gold.py --fill` → PR and measure
+teacher-vs-human.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3 D33 + §4 O25 →
 `docs/gold/FINDINGS-pilot-normalization-2026-12-25.md` (this session) →
@@ -45,9 +45,9 @@ and re-ran the gate — all 5 now pass; the labels are ready to commit via PR.
   unit factor (INR + whole/lakh/million/crore/billion, rounded to 4 dp); parse placeholders first
   and drop a gap whose pointer is also a placeholder ("placeholder wins").
 - **One-off corrections (`25_normalize_pilot_fills.py`):** le-travenues 1,355.6→1,355.66 typo;
-  le-travenues stray `offer_for_sale_shares` placeholder removed; waaree `shareholding[2]` and
-  belstar `shareholding[2]` zero-holding rows omitted (belstar is a **JUDGEMENT** extension of
-  FINDINGS §3 — flag for review).
+  le-travenues stray `offer_for_sale_shares` placeholder removed; zero-holding shareholding
+  categories omitted uniformly (waaree + belstar `[2]` rows, and the 10 gap-marks on bajaj
+  `[1]+[2]`, bazaar `[2]`, le-travenues `[1]+[2]`). Rule locked as GUIDELINE §6.
 - **Normalised fills** at `runs/2026-12-25-normalize-pilot-fills/` (raw fills in
   `~/Downloads/fills-shivakumar-ca/` untouched). Tooling + findings committed to `master`
   (`b6ecbd8`).
@@ -68,7 +68,8 @@ and re-ran the gate — all 5 now pass; the labels are ready to commit via PR.
 
 ## Next actions, in order
 
-1. **Confirm the belstar `shareholding[2]` omission** (JUDGEMENT, see FINDINGS §4) or revert it.
+1. **Send the shareholding note** (`docs/gold/NOTE-2026-12-25-shareholding-rule.txt`) to Nikitha;
+   it states the zero-category rule and that the +25 follow it.
 2. **Ask Shivakumar CA for rough mins/doc** (still not in the Drive folder) — needed for hrs/doc.
 3. **`python scripts/24_submit_gold.py --fill --glob "runs/2026-12-25-normalize-pilot-fills/*.fill.json"`**
    → open the gold PR; review the diff; merge.
@@ -98,9 +99,6 @@ and re-ran the gate — all 5 now pass; the labels are ready to commit via PR.
   labels were teacher-produced; teacher error human-verified at n=X" until that lands.
 - **Contamination rule for the pilot:** in-dossier instructions are clean. Do **not** hand
   annotators the full `GUIDELINE.md` §11 — its worked examples leak answers from `le-travenues`.
-- **Zero-holding shareholding categories** (gap-marked on bazaar `[2]`, bajaj `[1]+[2]`,
-  le-travenues `[1]+[2]`) were left as-is; whether "zero" is a gap or an omission is an open
-  GUIDELINE question for the +25 (FINDINGS §5).
 - Boilerplate 28.8% exact / 32.0% near-identical (J≥0.7) — neither reaches R5's "60–70%".
 - Corpus snapshot final as of 2026-11-25 (2,016 records / 1,947 in corpus).
 - D27/D30: v1 is born-digital-only; no OCR path.
@@ -157,6 +155,13 @@ labels to the point of the gold PR.
 **Open / next**
 - Confirm the belstar judgement; get hrs/doc note from Shivakumar CA; then `--fill` → PR and
   measure teacher-vs-human. See "Next actions" in the top half.
+
+**Correction (2026-12-25, later same session):** the belstar question was settled as a
+*consistency*, not a *correctness*, one — the `0` was correct as written. The human decided the
+uniform rule: `shareholding[]` is the non-zero distribution, so zero categories are omitted as both
+rows and gaps. The 10 gap-marks (bajaj `[1]+[2]`, bazaar `[2]`, le-travenues `[1]+[2]`) were
+removed, matching the belstar/waaree row drops. Locked as GUIDELINE §6 (v0.3); note to the CA in
+`docs/gold/NOTE-2026-12-25-shareholding-rule.txt`.
 
 ## Session 16 (close) — 2026-12-23 (session closed; awaiting remaining 3 fills)
 

@@ -64,11 +64,13 @@ STRAY_PLACEHOLDERS: dict[str, list[str]] = {
     LE_TRAVENUES: ["offer.offer_for_sale_shares"],
 }
 
-# FINDINGS §3 "omit zero categories": the annotator added a "Non PromoterNon Public"
-# shareholding row whose summary-table cells are zero holding (waaree shows `-`, belstar shows
-# `0`). The teacher correctly omitted the zero category. Remove the row; if its pre_issue_pct was
-# gap-marked (waaree) drop that gap too. belstar's pre_issue_pct was filled as `0` — still the
-# same zero category, so the whole row goes.
+# shareholding[] is the NON-ZERO distribution (GUIDELINE §6, session 17). Every SEBI summary
+# table lists three categories — (A) Promoter, (B) Public, (C) Non-Promoter-Non-Public — and
+# prints the zero categories as `-` (or `0`). Those are disclosed-but-empty: omit them — neither
+# a row nor a gap ("not_disclosed" is false for a category the table lists).
+#
+# DROP_ROWS: annotators who *added* a zero-category row (waaree gap-marked it, belstar wrote `0`).
+# DROP_GAPS: zero categories the annotators *gap-marked* instead (bajaj/bazaar/le-travenues).
 DROP_ROWS: dict[str, list[str]] = {
     WAAREE: ["capital_structure.shareholding[2].holder_category"],
     "belstar-microfinance-limited_2024-05-06_drhp_v1": [
@@ -78,6 +80,22 @@ DROP_ROWS: dict[str, list[str]] = {
 }
 DROP_GAPS: dict[str, list[str]] = {
     WAAREE: ["/capital_structure/shareholding/2/pre_issue_pct"],
+    "bajaj-housing-finance-limited_2024-06-14_drhp_v1": [
+        "/capital_structure/shareholding/1/holder_category",
+        "/capital_structure/shareholding/1/pre_issue_pct",
+        "/capital_structure/shareholding/2/holder_category",
+        "/capital_structure/shareholding/2/pre_issue_pct",
+    ],
+    "bazaar-style-retail-limited_2024-03-18_drhp_v1": [
+        "/capital_structure/shareholding/2/holder_category",
+        "/capital_structure/shareholding/2/pre_issue_pct",
+    ],
+    "le-travenues-technology-limited_2024-02-15_drhp_v1": [
+        "/capital_structure/shareholding/1/holder_category",
+        "/capital_structure/shareholding/1/pre_issue_pct",
+        "/capital_structure/shareholding/2/holder_category",
+        "/capital_structure/shareholding/2/pre_issue_pct",
+    ],
 }
 
 
@@ -189,7 +207,7 @@ def _normalise_doc(doc: dict) -> list[str]:
             if (g.get("pointer") or g.get("path", "")).strip().lstrip("/") != ptr.lstrip("/")
         ]
         assert len(doc["gaps"]) == before - 1, f"{doc_id}: expected to drop exactly one gap {ptr}"
-        changes.append(f"dropped gap for zero-holding row {ptr}")
+        changes.append(f"dropped gap for zero-holding category {ptr} (disclosed as '-'/0, not 'not_disclosed')")
 
     # Record the changes in the label notes (truncated by the importer to 2000 chars).
     note = "normalise-pilot-fills: " + "; ".join(changes)
