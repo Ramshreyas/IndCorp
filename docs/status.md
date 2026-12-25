@@ -68,13 +68,17 @@ and re-ran the gate — all 5 now pass; the labels are ready to commit via PR.
 
 ## Next actions, in order
 
-1. **Send the shareholding note** (`docs/gold/NOTE-2026-12-25-shareholding-rule.txt`) to Nikitha;
-   it states the zero-category rule and that the +25 follow it.
-2. **Ask Shivakumar CA for rough mins/doc** (still not in the Drive folder) — needed for hrs/doc.
-3. **`python scripts/24_submit_gold.py --fill --glob "runs/2026-12-25-normalize-pilot-fills/*.fill.json"`**
-   → open the gold PR; review the diff; merge.
-4. **Measure hrs/doc + teacher-vs-human** on the 5 → decide the +25; fix the dossier HOWTO money
-   rule (auto-derive value_crore) and regenerate the +25 dossiers with the fixed script.
+1. **Shareholding note sent** 2026-12-25 (`docs/gold/NOTE-2026-12-25-shareholding-rule.txt`).
+2. **hrs/doc dropped** — flat per-report pricing monetises the time, and a self-reported figure
+   would be incentive-contaminated; the +25→100 decision uses measured accuracy + known cost +
+   staged delivery instead (roadmap O25 amended).
+3. **Open the gold PR** for the 5 normalised labels:
+   `python scripts/24_submit_gold.py --fill --glob "runs/2026-12-25-normalize-pilot-fills/*.fill.json"`
+   → review the diff; merge.
+4. **Prepare the +25 dossiers**: fix the dossier HOWTO money rule (value_crore is auto-derived) and
+   add the shareholding zero-category rule, then regenerate the 25 zips with the fixed
+   `23_gold_entry.py dossier --annotator shivakumar-ca --zip` and upload to the shared Drive.
+5. **Measure teacher-vs-human** on the 5 (after the PR) → decide the +25 and its delivery cadence.
 
 ## Traps paid for this session — do not re-learn
 
@@ -162,6 +166,11 @@ uniform rule: `shareholding[]` is the non-zero distribution, so zero categories 
 rows and gaps. The 10 gap-marks (bajaj `[1]+[2]`, bazaar `[2]`, le-travenues `[1]+[2]`) were
 removed, matching the belstar/waaree row drops. Locked as GUIDELINE §6 (v0.3); note to the CA in
 `docs/gold/NOTE-2026-12-25-shareholding-rule.txt`.
+
+**Correction 2 (2026-12-25):** the hrs/doc requirement was dropped. The vendor prices flat per
+report (₹3,000), so hours are already monetised, and a self-reported figure would be
+incentive-contaminated (read as payment → inflated). The +25→100 decision uses measured accuracy +
+known cost + staged delivery instead.
 
 ## Session 16 (close) — 2026-12-23 (session closed; awaiting remaining 3 fills)
 

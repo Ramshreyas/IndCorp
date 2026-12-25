@@ -75,9 +75,11 @@ cells (`"As at March 31," / "2022"`). No page-offset error remains.
 
 ## 5. Open items before the +25
 
-1. **hrs/doc** — still missing; ask Shivakumar CA for rough minutes per document.
+1. **hrs/doc — dropped** (2026-12-25): flat per-report pricing monetises the time, and a
+   self-reported figure would be incentive-contaminated; the scale-up decision uses accuracy +
+   cost + delivery instead (roadmap O25 amended).
 2. **Dossier HOWTO money rule** — fix "leave value_crore blank for non-crore units" to match the
-   new auto-derivation (or make the dossier JS derive it), before regenerating the +25 dossiers.
-3. **Send the shareholding note** — `docs/gold/NOTE-2026-12-25-shareholding-rule.txt` to Nikitha
-   (states the zero-category rule and that the +25 follow it).
+   new auto-derivation (or make the dossier JS derive it), and add the shareholding zero-category
+   rule, before regenerating the +25 dossiers.
+3. **Shareholding note sent** 2026-12-25 — `docs/gold/NOTE-2026-12-25-shareholding-rule.txt`.
 4. **Teacher-vs-human measurement** — run after the labels land (see status).

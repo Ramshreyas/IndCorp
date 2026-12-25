@@ -152,7 +152,11 @@ Two distinct histories, do not conflate them:
 ## 10. Error rate and time
 
 - The pilot is **5 documents**. Time the *human spot-check*: record wall-clock hours per
-  document (this is the hrs/doc baseline the Option-C claim rests on).
+  document (this is the hrs/doc baseline the Option-C claim rests on). **Amended v0.3
+  (2026-12-25):** when a vendor is paid **flat per report** (O25: ₹3,000/report), the hours are
+  already monetised and a self-reported figure is incentive-contaminated (read as payment →
+  inflated), so do **not** collect hrs/doc. The scale-up decision uses measured accuracy + known
+  cost + staged delivery instead.
 - The teacher's **error rate** is measured on the spot-check sample: precision = flagged /
   extracted rows, recall = fields the document discloses but the teacher omitted. Report both
   with every agreement metric (D33).
