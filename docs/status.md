@@ -1,15 +1,16 @@
 # Status — read this first
 
-Last updated: **2026-12-23**, session 16 (closed). Next: **wait for the remaining 3 pilot fills**
-(bajaj, belstar, bazaar) in the shared Drive `fills-shivakumar-ca/` folder; on arrival run the
-fixed `24_submit_gold.py --dry-run` on all 5, get hrs/doc notes, normalise page numbers, decide
-`value_crore` derivation, then commit the labels and measure teacher-vs-human.
+Last updated: **2026-12-25**, session 17. Next: **ship the 5 normalised pilot labels** — confirm
+the belstar shareholding judgement, get the hrs/doc note, then `24_submit_gold.py --fill` → PR and
+measure teacher-vs-human.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3 D33 + §4 O25 →
-`docs/gold/FINDINGS-pilot-fills-2026-12-23.md` → `docs/gold/VENDOR-HOWTO.html`.
+`docs/gold/FINDINGS-pilot-normalization-2026-12-25.md` (this session) →
+`docs/gold/FINDINGS-pilot-fills-2026-12-23.md` (session 16) → `docs/gold/VENDOR-HOWTO.html`.
 
-**Two of five fills are in and dry-run clean** after session 16's tooling fixes: waaree and
-le-travenues, saved at `~/Downloads/fills-shivakumar-ca/` (not yet committed to `gold/`).
+**All five pilot fills are in, normalised, and dry-run clean** (session 17). The labels are
+written to `runs/2026-12-25-normalize-pilot-fills/` but **not yet committed to `gold/`** — the PR
+is the one remaining shakedown step.
 
 ## How to use this file
 
@@ -20,9 +21,9 @@ le-travenues, saved at `~/Downloads/fills-shivakumar-ca/` (not yet committed to 
 
 # Where we are
 
-**One line:** session 16 received and checked the first 2 of 5 O25 pilot fills, fixed the dossier
-and import bugs they exposed, and replied to the vendor; now waiting for the remaining 3 fills
-(bajaj, belstar, bazaar) plus rough mins/doc before closing the 5-doc shakedown.
+**One line:** session 17 received the last 3 O25 pilot fills, determined the per-doc page offsets,
+made the import-time decisions (value_crore derivation, placeholder-wins) and one-off corrections,
+and re-ran the gate — all 5 now pass; the labels are ready to commit via PR.
 
 ## State of each piece
 
@@ -30,27 +31,28 @@ and import bugs they exposed, and replied to the vendor; now waiting for the rem
 |---|---|
 | Corpus (P1) / parsing (P2) / schema (P3) | unchanged from session 11 (schema v0.11.0, not frozen) |
 | Gold set (D33) | teacher-produced reference stands; O25 pilot is the path that may supersede it |
-| O25 tooling | fixed session 16: printed-number parsing, default-currency empty money rows, placeholder line-merging + tally counter, quote maxlength 400, optional-submodel evidence |
+| O25 tooling | + session 17: `value_crore` auto-derivation (INR + known unit), placeholder-wins-over-gap in `reconstruct_gold_label`, `24_submit_gold.py` reports reconstructed counts |
 | O25 vendor + pricing | Shivakumar CA, ₹3,000/report incl GST, 5-report trial agreed |
 | Teacher packs (5 pilot) | 173 rows, 0 wrong values, 173/173 verbatim; recall gaps named (unchanged) |
-| **O25 pilot run** | **2/5 fills received 2026-12-23** (waaree 42 rows, le-travenues 41 rows; 78/78 pilot rows accounted); both dry-run clean; 3 fills + hrs/doc notes pending |
+| **O25 pilot run** | **5/5 fills received; all normalised + dry-run clean** (bajaj 27 leaves, bazaar 39, belstar 35, le-travenues 35, waaree 36); **labels not committed**; hrs/doc note still missing |
 | Baselines / P4–P7 | unchanged |
 
-## Session 16 outcomes to carry forward
+## Session 17 outcomes to carry forward
 
-- **2 fills are in `~/Downloads/fills-shivakumar-ca/`**: waaree and le-travenues; both pass
-  `24_submit_gold.py --dry-run`. Labels are **not committed** yet.
-- **Agreed correction:** le-travenues FY2021 revenue `1,355.6 → 1,355.66`; correct on our side
-  when importing, keep original fill and record in notes. Nikitha does not need to re-export.
-- **Findings:** `docs/gold/FINDINGS-pilot-fills-2026-12-23.md` — printed-folio page numbers
-  (offset +5 le-travenues / +4 waaree from `page_no`, cover page 1 same), `value_crore` blank on
-  33/36 money rows, `[●]` placeholder handling (the double gap-ticks were caused by the dossier
-  tally ignoring the placeholders box; fixed), stray placeholder on `offer.offer_for_sale_shares`,
-  no hrs/doc note yet.
-- **Vendor replies:** `docs/gold/REPLY-2026-12-23.txt` (initial — includes the [●] vs gap
-  explanation) and `docs/gold/REPLY-2026-12-23-followup.txt` (tally-bug clarification).
-- **Pi clipboard fixed** on this machine: `xclip` installed to `~/.local/bin` (no sudo);
-  Pi's copy-message now works. Local env change only, not in git.
+- **Page offsets (OBSERVED, quote-matched against parsed pages+tables):** `page_no = printed_folio + K`
+  — bajaj +5, bazaar **0**, belstar +4, le-travenues +5, waaree +4 (cover page 1 in both).
+- **Import decisions (general, in `23_gold_entry.py`):** derive `value_crore` = source_value ×
+  unit factor (INR + whole/lakh/million/crore/billion, rounded to 4 dp); parse placeholders first
+  and drop a gap whose pointer is also a placeholder ("placeholder wins").
+- **One-off corrections (`25_normalize_pilot_fills.py`):** le-travenues 1,355.6→1,355.66 typo;
+  le-travenues stray `offer_for_sale_shares` placeholder removed; waaree `shareholding[2]` and
+  belstar `shareholding[2]` zero-holding rows omitted (belstar is a **JUDGEMENT** extension of
+  FINDINGS §3 — flag for review).
+- **Normalised fills** at `runs/2026-12-25-normalize-pilot-fills/` (raw fills in
+  `~/Downloads/fills-shivakumar-ca/` untouched). Tooling + findings committed to `master`
+  (`b6ecbd8`).
+- **Residual quote-audit nits (not page errors):** footnote markers glued to numbers, `Ɵ` ligature,
+  curly apostrophe, one doubled quote, split table header cells. See FINDINGS §2.
 
 ## The three things a fresh session must know
 
@@ -59,44 +61,34 @@ and import bugs they exposed, and replied to the vendor; now waiting for the rem
    (no teacher output is ever embedded) and Chrome/Edge-only for the save-to-file path.
 2. **Submission is a PR, operator-authenticated.** `24_submit_gold.py` refuses anything invalid /
    unevidenced / quote-less, then opens a PR from a `gold-submit/<ts>` branch. Requires the
-   `Ramshreyas/IndCorp` remote + `gh auth login`.
+   `Ramshreyas/IndCorp` remote + `gh auth login` (both verified 2026-12-25).
 3. **The pilot is 30 docs, staged 5 → 25.** The 5 pinned dev docs are the instrument shakedown;
    the +25 stratified test docs are the measurement. **Regenerate the +25 dossiers with the
    fixed `23_gold_entry.py`** (the 5 sent zips predate session 16's fixes).
 
 ## Next actions, in order
 
-1. **When the other 3 fills arrive:** download the 3 `.fill.json` from the Drive
-   `fills-shivakumar-ca/` subfolder → `python scripts/24_submit_gold.py --dry-run --fill ...` on
-   all 5 → fix/reject only what the gate reports. Ask Shivakumar CA for rough mins/doc if not
-   included.
-2. **Before committing the 5 labels:** normalise printed-folio page numbers to `page_no`
-   (+5 le-travenues, +4 waaree, verify per doc), decide whether to derive `value_crore`
-   deterministically from `source_value` + `source_unit` (INR only), apply the agreed
-   `1,355.6 → 1,355.66` correction, and reconcile placeholder+gap double entries (placeholder
-   wins).
-3. **Then `--fill` → PR**; measure hrs/doc + teacher-vs-human on the 5 → decide the +25; generate
-   +25 dossiers with the fixed script and run them.
+1. **Confirm the belstar `shareholding[2]` omission** (JUDGEMENT, see FINDINGS §4) or revert it.
+2. **Ask Shivakumar CA for rough mins/doc** (still not in the Drive folder) — needed for hrs/doc.
+3. **`python scripts/24_submit_gold.py --fill --glob "runs/2026-12-25-normalize-pilot-fills/*.fill.json"`**
+   → open the gold PR; review the diff; merge.
+4. **Measure hrs/doc + teacher-vs-human** on the 5 → decide the +25; fix the dossier HOWTO money
+   rule (auto-derive value_crore) and regenerate the +25 dossiers with the fixed script.
 
 ## Traps paid for this session — do not re-learn
 
-* **Annotators type numbers as printed.** `1,200.00`, `3,200,000`, `(210.94)` crashed the
-  importer with `decimal.ConversionSyntax`. `_parse_value` now normalises before Decimal/int.
-* **A default form value is not an annotation.** `currency=INR` default made untouched money
-  rows look filled; fixed in dossier JS and reconstruction.
-* **The top tally ignored the placeholders box.** A `[●]` field recorded only as a placeholder
-  still showed `untouched`, so Nikitha ticked the gap box to clear it. Fixed: tally has a
-  `placeholders` counter and counts placeholder-box pointers as accounted.
-  (The remaining 3 sent zips still have the old tally — tell the CA leaving them untouched is
-  fine; no gap tick needed.)
-* **Page numbers: printed folio vs PDF page index differ by a per-doc offset** (le-travenues 5,
-  waaree 4). The dossier `p.N` = `page_no`; the fills used printed folios as instructed by us.
-* **`value_crore` left blank on 33/36 money values.** Source fields are present; canonical
-  crore is missing. Auto-derive or require before the +25.
-* **Placeholder textarea is line-based**; wrapped quotes became word-per-line placeholders.
-  Parser now folds non-pointer continuations into the previous placeholder.
-* **Pi copy hotkey needs `xclip`/`xsel`.** Not installed on this machine; installed `xclip` to
-  `~/.local/bin`. Symptom was "Clipboard unavailable".
+* **`decimal_places=4` rejects, it does not round.** The derived `value_crore` for whole-rupee
+  figures (e.g. ₹78,195,752,730 → 7,819.575273 crore) must be quantised to 4 dp before building
+  `Money`, or validation fails.
+* **Dotted vs slash pointers.** Fill placeholders use dotted (`offer.x`), gaps use slash
+  (`/offer/x`); a removal matcher that only compared one form silently did nothing. Normalise both.
+* **A wrapped placeholder's continuation lines must go with it.** Removing a stray placeholder
+  without also removing its wrapped continuation lines would fold those lines into the previous
+  placeholder and corrupt it.
+* **Empty money rows are not "filled".** A placeholder on a `{currency: INR}`-only money row is
+  correct, not a stray — only a placeholder on a *non-empty* row is stray.
+* **The raw fill row/gap counts are not the label's.** `24_submit_gold.py` now reports the
+  reconstructed (evidenced leaves / reconciled gaps) counts, not the raw list lengths.
 
 ## Do not treat as settled
 
@@ -106,6 +98,9 @@ and import bugs they exposed, and replied to the vendor; now waiting for the rem
   labels were teacher-produced; teacher error human-verified at n=X" until that lands.
 - **Contamination rule for the pilot:** in-dossier instructions are clean. Do **not** hand
   annotators the full `GUIDELINE.md` §11 — its worked examples leak answers from `le-travenues`.
+- **Zero-holding shareholding categories** (gap-marked on bazaar `[2]`, bajaj `[1]+[2]`,
+  le-travenues `[1]+[2]`) were left as-is; whether "zero" is a gap or an omission is an open
+  GUIDELINE question for the +25 (FINDINGS §5).
 - Boilerplate 28.8% exact / 32.0% near-identical (J≥0.7) — neither reaches R5's "60–70%".
 - Corpus snapshot final as of 2026-11-25 (2,016 records / 1,947 in corpus).
 - D27/D30: v1 is born-digital-only; no OCR path.
@@ -113,10 +108,55 @@ and import bugs they exposed, and replied to the vendor; now waiting for the rem
 - The 30-doc selection is pinned but not yet human-reviewed.
 - **Handoff channel:** Drive shared folder, no MCP. `docs/gold/EMAIL-SEND.md` and the old folder
   name in `docs/gold/GDRIVE-SETUP.md` are stale.
-
 ---
 
 # Session log (newest first)
+
+## Session 17 — 2026-12-25 (all 5 pilot fills normalised; labels ready to ship)
+
+**Goal:** resume after session 16; the remaining 3 fills (bajaj, belstar, bazaar) were in
+`~/Downloads/fills-shivakumar-ca/`. Normalise all 5, decide the import-time questions, and get the
+labels to the point of the gold PR.
+
+**Done**
+- Confirmed all 5 fills present and `24_submit_gold.py --dry-run` clean (after session 16's fixes).
+- **Determined per-doc page offsets** by quote-matching every evidenced row against parsed page
+  text *and* tables: bajaj +5, bazaar 0, belstar +4, le-travenues +5, waaree +4.
+- **Import decisions in `23_gold_entry.py`** (general, all future fills):
+  - `value_crore` auto-derived from `source_value` × unit factor for INR + known unit
+    (whole/lakh/million/crore/billion), quantised to 4 dp (the schema's `decimal_places=4`); never
+    for foreign currency / unknown unit.
+  - placeholders parsed before gaps; a gap whose pointer is also a placeholder is dropped
+    ("placeholder wins" over the session-16 tally-bug double-tick).
+- **`scripts/25_normalize_pilot_fills.py`** (new): applies the per-doc offset (rows + placeholders,
+  page > 1), the agreed le-travenues 1,355.6→1,355.66 typo, removes the le-travenues stray
+  `offer_for_sale_shares` placeholder (+2 wrapped continuation lines), and drops the zero-holding
+  `shareholding[2]` rows for waaree and belstar (waaree's gap too). Writes normalised fills to
+  `runs/2026-12-25-normalize-pilot-fills/`; raw fills untouched.
+- `24_submit_gold.py` now reports reconstructed counts (evidenced leaves / reconciled gaps) instead
+  of raw fill list lengths.
+- 3 new tests (value_crore derivation ×2, placeholder-wins ×1) → 88 tests pass; ruff clean.
+- Wrote `docs/gold/FINDINGS-pilot-normalization-2026-12-25.md`. Committed tooling + findings to
+  `master` (`b6ecbd8`) and pushed.
+
+**Judgements made (flagged for review)**
+1. **belstar `shareholding[2]` omitted** — an extension of FINDINGS §3 "omit zero categories" to a
+   doc that was not in hand when §3 was written. belstar's annotator transcribed the zero category
+   faithfully as `0` (not a gap), so this is stricter than the waaree case. Revertable.
+2. **Gap-marked zero categories left as-is** (bazaar `[2]`, bajaj `[1]+[2]`, le-travenues
+   `[1]+[2]`) — not retro-fixed; open GUIDELINE question for the +25.
+
+**Got wrong / flagged**
+1. First stray-placeholder matcher compared dotted vs slash pointers without normalising, so it
+   silently removed nothing; caught when the removal line didn't print. Fixed with `_norm_ptr`.
+2. Removing a stray placeholder would have left its wrapped continuation lines to fold into the
+   previous placeholder (corrupting it); fixed by also skipping following non-pointer lines.
+3. `decimal_places=4` rejects (doesn't round) — the derived whole-rupee `value_crore` needed
+   explicit quantisation to 4 dp before `Money` construction.
+
+**Open / next**
+- Confirm the belstar judgement; get hrs/doc note from Shivakumar CA; then `--fill` → PR and
+  measure teacher-vs-human. See "Next actions" in the top half.
 
 ## Session 16 (close) — 2026-12-23 (session closed; awaiting remaining 3 fills)
 
