@@ -1171,10 +1171,15 @@ worthless and will be rejected on submission. If the document does <b>not</b> di
 <b>“document does not disclose → record gap”</b> — never invent a number, never type 0 or a guess.</p>
 <table>
 <tr><th>Rule</th><th>What to do</th></tr>
-<tr><td><b>Money</b></td><td>Put the INR-crore figure in <code>value_crore</code>. If the document prints
-a different unit (lakh / million / billion) or a foreign currency, keep the printed number in
-<code>source_value</code> + <code>source_unit</code> and leave <code>value_crore</code> blank — do not
-convert unless the document itself gives the INR equivalent.</td></tr>
+<tr><td><b>Money</b></td><td>Put the printed number in <code>source_value</code> + <code>source_unit</code>
+(lakh / million / billion / crore / whole rupees) and its <code>currency</code>. The INR-crore
+<code>value_crore</code> is computed for you automatically for INR amounts — leave it blank unless the
+document itself already prints the crore figure. Never convert a foreign currency; leave
+<code>value_crore</code> blank for non-INR amounts.</td></tr>
+<tr><td><b>Shareholding</b></td><td>The summary table always lists three categories: (A) Promoter and
+Promoter Group, (B) Public, (C) Non-Promoter-Non-Public. Enter <b>only</b> the categories that actually
+hold shares (more than 0%). When a category shows <code>-</code> or <code>0</code> (no holding), leave it
+out entirely — do not add a row for it and do not tick “document does not disclose”.</td></tr>
 <tr><td><b>[●] placeholders</b></td><td>A <code>[●]</code> / <code>[·]</code> is not a number. Leave the field
 blank and record it under <b>placeholders</b> (bottom of the form). Never type the bullet or a guess.</td></tr>
 <tr><td><b>offer_type</b></td><td>The <b>book-building method</b> (book_built_100 / book_built_75 / fixed_price /
