@@ -1,0 +1,1406 @@
+{
+  "doc_id": "waaree-energies-limited_2024-01-02_drhp_v1",
+  "annotator": "shivakumar-ca",
+  "annotated_at": "2026-12-25T14:03:27.404464Z",
+  "schema_version": "0.11.0",
+  "extraction": {
+    "schema_version": "0.11.0",
+    "extraction_pass": 1,
+    "doc": {
+      "doc_id": "",
+      "filename": "",
+      "doc_type": "rhp",
+      "version": "v1",
+      "filing_date": null,
+      "page_count": 0,
+      "source_url": "",
+      "sha256": "",
+      "retrieved_at": null,
+      "parser_version": ""
+    },
+    "issuer": {
+      "legal_name": "",
+      "cin": "",
+      "pan_redacted": "",
+      "incorporation_date": null,
+      "registered_state": "",
+      "company_secretary": "",
+      "sector": "",
+      "industry": "",
+      "business_description": "",
+      "employee_count": null,
+      "is_listed_elsewhere": false
+    },
+    "offer": {
+      "offer_type": "book_built_100",
+      "total_issue_crore": {
+        "currency": "INR",
+        "value_crore": null,
+        "qualifier": "exact",
+        "source_unit": "unknown",
+        "source_value": null,
+        "source_repr": null,
+        "as_of": null
+      },
+      "fresh_issue_crore": {
+        "currency": "INR",
+        "value_crore": "3000.0000",
+        "qualifier": "exact",
+        "source_unit": "million",
+        "source_value": "30000",
+        "source_repr": "₹ 30,000 million",
+        "as_of": null
+      },
+      "offer_for_sale_crore": {
+        "currency": "INR",
+        "value_crore": null,
+        "qualifier": "exact",
+        "source_unit": "unknown",
+        "source_value": null,
+        "source_repr": null,
+        "as_of": null
+      },
+      "total_issue_shares": null,
+      "fresh_issue_shares": null,
+      "offer_for_sale_shares": 3200000,
+      "total_issue_shares_qualifier": "exact",
+      "fresh_issue_shares_qualifier": "exact",
+      "offer_for_sale_shares_qualifier": "exact",
+      "price_band_low_rupees": null,
+      "price_band_high_rupees": null,
+      "face_value_rupees": "10",
+      "lot_size_shares": null,
+      "pre_ipo_placement_crore": null,
+      "pre_ipo_placement_max_pct_of_fresh_issue": null,
+      "pre_ipo_placement_reduces_fresh_issue": false,
+      "pre_ipo_placement_allottees": [],
+      "green_shoe_option": false,
+      "green_shoe_max_pct_of_issue_size": null,
+      "green_shoe_stabilising_agent": "",
+      "green_shoe_share_lender": "",
+      "green_shoe_window_days": null,
+      "allocations": [],
+      "employee_reservation_shares": null,
+      "green_shoe_adds_to_gross_proceeds": false,
+      "post_issue_paid_up_crore": {
+        "currency": "INR",
+        "value_crore": null,
+        "qualifier": "exact",
+        "source_unit": "unknown",
+        "source_value": null,
+        "source_repr": null,
+        "as_of": null
+      },
+      "post_issue_market_cap_crore": {
+        "currency": "INR",
+        "value_crore": null,
+        "qualifier": "exact",
+        "source_unit": "unknown",
+        "source_value": null,
+        "source_repr": null,
+        "as_of": null
+      },
+      "promoter_post_issue_pct": null,
+      "listing_venues": [],
+      "expense_allocation": {
+        "bearer": "shared",
+        "basis": "in proportion to the number of Equity Shares issued and Allotted by our Company through the Fresh Issue and sold by each of the Selling Shareholders through the Offer for Sale",
+        "carve_outs": [],
+        "reimbursement": ""
+      }
+    },
+    "selling_shareholders": [],
+    "use_of_proceeds": {
+      "proceeds_received": true,
+      "gross_proceeds_crore": {
+        "currency": "INR",
+        "value_crore": "3000",
+        "qualifier": "exact",
+        "source_unit": "million",
+        "source_value": "30000",
+        "source_repr": "₹ 30,000 million",
+        "as_of": null
+      },
+      "offer_expenses_crore": null,
+      "net_proceeds_crore": null,
+      "items": [
+        {
+          "purpose": "Part finance the cost of establishing the 6GW of Ingot Wafer, Solar Cell and Solar PV Module manufacturing facility in Odisha, India",
+          "category": "other",
+          "total_project_cost": {
+            "currency": "INR",
+            "value_crore": "9049.959",
+            "qualifier": "exact",
+            "source_unit": "million",
+            "source_value": "90499.59",
+            "source_repr": "90,499.59",
+            "as_of": null
+          },
+          "already_deployed": null,
+          "already_deployed_breakdown": [],
+          "already_deployed_funding": [],
+          "amount_from_proceeds": {
+            "currency": "INR",
+            "value_crore": "2500",
+            "qualifier": "exact",
+            "source_unit": "unknown",
+            "source_value": "25000.00",
+            "source_repr": "₹ 25,000.00 million",
+            "as_of": null
+          },
+          "outstanding_principal_crore": null,
+          "outstanding_as_of": null,
+          "debt_repayment_loans": [],
+          "stated_max_pct_of_proceeds": null,
+          "cost_heads": [],
+          "amount_from_other_sources": [],
+          "deployment_schedule": [],
+          "timeline_notes": ""
+        },
+        {
+          "purpose": "General corporate purposes",
+          "category": "other",
+          "total_project_cost": null,
+          "already_deployed": null,
+          "already_deployed_breakdown": [],
+          "already_deployed_funding": [],
+          "amount_from_proceeds": null,
+          "outstanding_principal_crore": null,
+          "outstanding_as_of": null,
+          "debt_repayment_loans": [],
+          "stated_max_pct_of_proceeds": null,
+          "cost_heads": [],
+          "amount_from_other_sources": [],
+          "deployment_schedule": [],
+          "timeline_notes": ""
+        }
+      ],
+      "objects_summary": "",
+      "stated_combined_cap_pct": null,
+      "stated_cap_basis": ""
+    },
+    "capital_structure": {
+      "authorised_crore": {
+        "currency": "INR",
+        "value_crore": "500.0000",
+        "qualifier": "exact",
+        "source_unit": "whole",
+        "source_value": "5000000000",
+        "source_repr": "₹5,000,000,000",
+        "as_of": null
+      },
+      "paid_up_pre_issue_crore": {
+        "currency": "INR",
+        "value_crore": "261.7389",
+        "qualifier": "exact",
+        "source_unit": "whole",
+        "source_value": "2617389120",
+        "source_repr": "₹ 2,617,389,120",
+        "as_of": null
+      },
+      "paid_up_post_issue_crore": {
+        "currency": "INR",
+        "value_crore": null,
+        "qualifier": "exact",
+        "source_unit": "unknown",
+        "source_value": null,
+        "source_repr": null,
+        "as_of": null
+      },
+      "shareholding": [
+        {
+          "holder_category": "Promoter and Promoter Group",
+          "shares": null,
+          "pre_issue_pct": "72.32",
+          "post_issue_pct": null,
+          "shares_dematerialised": null
+        },
+        {
+          "holder_category": "Public",
+          "shares": null,
+          "pre_issue_pct": "27.68",
+          "post_issue_pct": null,
+          "shares_dematerialised": null
+        }
+      ],
+      "preference_shares": [],
+      "convertible_debentures": [],
+      "lock_ins": [],
+      "authorised_capital_history": [],
+      "share_premium_crore": {
+        "currency": "INR",
+        "value_crore": null,
+        "qualifier": "exact",
+        "source_unit": "unknown",
+        "source_value": null,
+        "source_repr": null,
+        "as_of": null
+      },
+      "shareholder_count": 2687,
+      "shareholder_count_as_of": null,
+      "esop": null,
+      "issued_capital_history": []
+    },
+    "promoters": [],
+    "board": [],
+    "group_companies": [],
+    "financials": [
+      {
+        "consolidation_basis": "consolidated",
+        "basis": "",
+        "years": [
+          {
+            "fiscal_year": "March 31, 2021",
+            "statement_kind": "profit_and_loss",
+            "period_end": null,
+            "revenue_crore": {
+              "currency": "INR",
+              "value_crore": "1953.0390",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "19530.39",
+              "source_repr": "₹ 19,530.39 million",
+              "as_of": null
+            },
+            "ebitda_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "pat_crore": {
+              "currency": "INR",
+              "value_crore": "45.6050",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "456.05",
+              "source_repr": "₹ 456.05 million",
+              "as_of": null
+            },
+            "total_equity_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "net_worth_crore": {
+              "currency": "INR",
+              "value_crore": "352.5770",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "3525.77",
+              "source_repr": "₹ 3,525.77 million",
+              "as_of": null
+            },
+            "total_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "secured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "unsecured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "cash_and_equivalents_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "operating_cash_flow_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "intangible_assets_under_development_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_and_intangibles_combined_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "revenue_by_segment": [],
+            "depreciation_and_amortisation_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "eps_basic_rupees": null,
+            "auditor": "",
+            "eps_diluted_rupees": null,
+            "nav_per_share_rupees": null,
+            "roe_pct": null,
+            "is_audited": true,
+            "is_restated": true
+          },
+          {
+            "fiscal_year": "March 31, 2022",
+            "statement_kind": "profit_and_loss",
+            "period_end": null,
+            "revenue_crore": {
+              "currency": "INR",
+              "value_crore": "2854.2650",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "28542.65",
+              "source_repr": "₹ 28,542.65 million",
+              "as_of": null
+            },
+            "ebitda_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "pat_crore": {
+              "currency": "INR",
+              "value_crore": "79.6500",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "796.50",
+              "source_repr": "₹ 796.50 million",
+              "as_of": null
+            },
+            "total_equity_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "net_worth_crore": {
+              "currency": "INR",
+              "value_crore": "427.6480",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "4276.48",
+              "source_repr": "₹ 4,276.48 million",
+              "as_of": null
+            },
+            "total_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "secured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "unsecured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "cash_and_equivalents_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "operating_cash_flow_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "intangible_assets_under_development_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_and_intangibles_combined_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "revenue_by_segment": [],
+            "depreciation_and_amortisation_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "eps_basic_rupees": null,
+            "auditor": "",
+            "eps_diluted_rupees": null,
+            "nav_per_share_rupees": null,
+            "roe_pct": null,
+            "is_audited": true,
+            "is_restated": true
+          },
+          {
+            "fiscal_year": "March 31, 2023",
+            "statement_kind": "profit_and_loss",
+            "period_end": null,
+            "revenue_crore": {
+              "currency": "INR",
+              "value_crore": "6750.8730",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "67508.73",
+              "source_repr": "₹ 67,508.73 million",
+              "as_of": null
+            },
+            "ebitda_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "pat_crore": {
+              "currency": "INR",
+              "value_crore": "500.2770",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "5002.77",
+              "source_repr": "₹ 5,002.77 million",
+              "as_of": null
+            },
+            "total_equity_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "net_worth_crore": {
+              "currency": "INR",
+              "value_crore": "1838.4100",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "18384.10",
+              "source_repr": "₹ 18,384.10 million",
+              "as_of": null
+            },
+            "total_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "secured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "unsecured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "cash_and_equivalents_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "operating_cash_flow_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "intangible_assets_under_development_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_and_intangibles_combined_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "revenue_by_segment": [],
+            "depreciation_and_amortisation_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "eps_basic_rupees": null,
+            "auditor": "",
+            "eps_diluted_rupees": null,
+            "nav_per_share_rupees": null,
+            "roe_pct": null,
+            "is_audited": true,
+            "is_restated": true
+          },
+          {
+            "fiscal_year": "June 30, 2023",
+            "statement_kind": "profit_and_loss",
+            "period_end": null,
+            "revenue_crore": {
+              "currency": "INR",
+              "value_crore": "3328.2920",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "33282.92",
+              "source_repr": "₹ 33,282.92 million",
+              "as_of": null
+            },
+            "ebitda_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "pat_crore": {
+              "currency": "INR",
+              "value_crore": "338.2730",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "3382.73",
+              "source_repr": "₹ 3,382.73 million",
+              "as_of": null
+            },
+            "total_equity_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "net_worth_crore": {
+              "currency": "INR",
+              "value_crore": "2717.7890",
+              "qualifier": "exact",
+              "source_unit": "million",
+              "source_value": "27177.89",
+              "source_repr": "₹ 27,177.89 million",
+              "as_of": null
+            },
+            "total_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "secured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "unsecured_borrowings_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "cash_and_equivalents_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "operating_cash_flow_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "intangible_assets_under_development_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "capital_work_in_progress_and_intangibles_combined_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "revenue_by_segment": [],
+            "depreciation_and_amortisation_crore": {
+              "currency": "INR",
+              "value_crore": null,
+              "qualifier": "exact",
+              "source_unit": "unknown",
+              "source_value": null,
+              "source_repr": null,
+              "as_of": null
+            },
+            "eps_basic_rupees": null,
+            "auditor": "",
+            "eps_diluted_rupees": null,
+            "nav_per_share_rupees": null,
+            "roe_pct": null,
+            "is_audited": true,
+            "is_restated": true
+          }
+        ],
+        "auditor": "",
+        "auditor_qualifications": [],
+        "auditor_other_matters": [],
+        "auditor_reliance_on_other_auditors": false,
+        "contingent_liabilities_crore": {
+          "currency": "INR",
+          "value_crore": null,
+          "qualifier": "exact",
+          "source_unit": "unknown",
+          "source_value": null,
+          "source_repr": null,
+          "as_of": null
+        },
+        "materiality_policies": [],
+        "dues_to_creditors_crore": {
+          "currency": "INR",
+          "value_crore": null,
+          "qualifier": "exact",
+          "source_unit": "unknown",
+          "source_value": null,
+          "source_repr": null,
+          "as_of": null
+        },
+        "material_creditors_count": null,
+        "capital_commitments_crore": {
+          "currency": "INR",
+          "value_crore": null,
+          "qualifier": "exact",
+          "source_unit": "unknown",
+          "source_value": null,
+          "source_repr": null,
+          "as_of": null
+        },
+        "capital_commitments_note": ""
+      }
+    ],
+    "risk_factors": [],
+    "related_party_transactions": [],
+    "litigation": [],
+    "approvals": [],
+    "intermediaries": {
+      "lead_managers": [],
+      "legal_counsel_issuer": "",
+      "legal_counsel_lead_managers": "",
+      "registrar": "",
+      "credit_rating": "",
+      "monitoring_agency": "",
+      "ipo_grading": "",
+      "trustees": ""
+    },
+    "reconciliation": [],
+    "evidence": {
+      "/offer/offer_type": {
+        "page": 1,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "100% Book Built Offer",
+        "section": null
+      },
+      "/offer/fresh_issue_crore": {
+        "page": 1,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Up to [●] Equity  Shares having face  value of ₹10 each  aggregating up to ₹  30,000 million",
+        "section": null
+      },
+      "/offer/offer_for_sale_shares": {
+        "page": 1,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Up to 3,200,000  Equity Shares  having face  value of ₹10  each  aggregating up  to ₹[●] million",
+        "section": null
+      },
+      "/offer/face_value_rupees": {
+        "page": 499,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "The face value of the Equity Shares is ₹10",
+        "section": null
+      },
+      "/offer/expense_allocation/bearer": {
+        "page": 499,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Expenses for the Offer shall be shared amongst our Company and the Selling Shareholders",
+        "section": null
+      },
+      "/offer/expense_allocation/basis": {
+        "page": 139,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "our Company and each of the Selling Shareholders shall share the costs and expenses (including all applicable taxes) directly attributable to the Offer",
+        "section": null
+      },
+      "/use_of_proceeds/proceeds_received": {
+        "page": 1,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Fresh Issue and Offer for Sale",
+        "section": null
+      },
+      "/use_of_proceeds/gross_proceeds_crore": {
+        "page": 1,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Up to [●] Equity Shares having face value of ₹10 each aggregating up to ₹ 30,000 million",
+        "section": null
+      },
+      "/use_of_proceeds/items/0/purpose": {
+        "page": 132,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Part finance the cost of establishing the 6GW of Ingot Wafer, Solar Cell and Solar PV Module manufacturing facility in Odisha, India",
+        "section": null
+      },
+      "/use_of_proceeds/items/1/purpose": {
+        "page": 132,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "General corporate purposes",
+        "section": null
+      },
+      "/use_of_proceeds/items/0/total_project_cost": {
+        "page": 133,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Establishing the Project 90,499.59",
+        "section": null
+      },
+      "/use_of_proceeds/items/0/amount_from_proceeds": {
+        "page": 134,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "From the Net Proceeds 25,000.00",
+        "section": null
+      },
+      "/capital_structure/authorised_crore": {
+        "page": 101,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "500,000,000 Equity Shares (having face value of ₹10 each) 5,000,000,000",
+        "section": null
+      },
+      "/capital_structure/paid_up_pre_issue_crore": {
+        "page": 101,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "261,738,912 Equity Shares (having face value of ₹10 each) 2,617,389,120",
+        "section": null
+      },
+      "/capital_structure/shareholding/0/holder_category": {
+        "page": 109,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Promoter and Promoter Group",
+        "section": null
+      },
+      "/capital_structure/shareholding/1/holder_category": {
+        "page": 109,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Public",
+        "section": null
+      },
+      "/capital_structure/shareholding/0/pre_issue_pct": {
+        "page": 109,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "72.32",
+        "section": null
+      },
+      "/capital_structure/shareholding/1/pre_issue_pct": {
+        "page": 109,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "27.68",
+        "section": null
+      },
+      "/capital_structure/shareholder_count": {
+        "page": 109,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Total 2,687^",
+        "section": null
+      },
+      "/financials/0/consolidation_basis": {
+        "page": 85,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "the summary financial information derived from our Restated Consolidated Summary Statements",
+        "section": null
+      },
+      "/financials/0/years/0/fiscal_year": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "As at March 31, 2021",
+        "section": null
+      },
+      "/financials/0/years/1/fiscal_year": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "As at March 31, 2022",
+        "section": null
+      },
+      "/financials/0/years/2/fiscal_year": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "As at March 31, 2023",
+        "section": null
+      },
+      "/financials/0/years/3/fiscal_year": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "As at June 30, 2023",
+        "section": null
+      },
+      "/financials/0/years/0/revenue_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "(a) Revenue from operations 19,530.39 28,542.65 67,508.73 33,282.92",
+        "section": null
+      },
+      "/financials/0/years/1/revenue_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "(a) Revenue from operations 19,530.39 28,542.65 67,508.73 33,282.92",
+        "section": null
+      },
+      "/financials/0/years/2/revenue_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "(a) Revenue from operations 19,530.39 28,542.65 67,508.73 33,282.92",
+        "section": null
+      },
+      "/financials/0/years/3/revenue_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "(a) Revenue from operations 19,530.39 28,542.65 67,508.73 33,282.92",
+        "section": null
+      },
+      "/financials/0/years/0/pat_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "7) Restated profit for the year/period (5-6) 456.05 796.50 5,002.77 3,382.73",
+        "section": null
+      },
+      "/financials/0/years/1/pat_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "7) Restated profit for the year/period (5-6) 456.05 796.50 5,002.77 3,382.73",
+        "section": null
+      },
+      "/financials/0/years/2/pat_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "7) Restated profit for the year/period (5-6) 456.05 796.50 5,002.77 3,382.73",
+        "section": null
+      },
+      "/financials/0/years/3/pat_crore": {
+        "page": 88,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "7) Restated profit for the year/period (5-6) 456.05 796.50 5,002.77 3,382.73",
+        "section": null
+      },
+      "/financials/0/years/0/net_worth_crore": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Equity attributable to owners of the holding company 3,525.77 4,276.48 18,384.10 27,177.89",
+        "section": null
+      },
+      "/financials/0/years/1/net_worth_crore": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Equity attributable to owners of the holding company 3,525.77 4,276.48 18,384.10 27,177.89",
+        "section": null
+      },
+      "/financials/0/years/2/net_worth_crore": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Equity attributable to owners of the holding company 3,525.77 4,276.48 18,384.10 27,177.89",
+        "section": null
+      },
+      "/financials/0/years/3/net_worth_crore": {
+        "page": 86,
+        "char_start": null,
+        "char_end": null,
+        "bbox": null,
+        "quote": "Equity attributable to owners of the holding company 3,525.77 4,276.48 18,384.10 27,177.89Equity attributable to owners of the holding company 3,525.77 4,276.48 18,384.10 27,177.89",
+        "section": null
+      }
+    },
+    "disclosure_gaps": [
+      {
+        "pointer": "/use_of_proceeds/items/2/purpose",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/3/purpose",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/4/purpose",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/5/purpose",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/1/total_project_cost",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/2/total_project_cost",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/3/total_project_cost",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/4/total_project_cost",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/5/total_project_cost",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/1/amount_from_proceeds",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/2/amount_from_proceeds",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/3/amount_from_proceeds",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/4/amount_from_proceeds",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/use_of_proceeds/items/5/amount_from_proceeds",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/consolidation_basis",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/0/fiscal_year",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/1/fiscal_year",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/2/fiscal_year",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/3/fiscal_year",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/0/revenue_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/1/revenue_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/2/revenue_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/3/revenue_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/0/pat_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/1/pat_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/2/pat_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/3/pat_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/0/net_worth_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/1/net_worth_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/2/net_worth_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      },
+      {
+        "pointer": "/financials/1/years/3/net_worth_crore",
+        "reason": "not_disclosed",
+        "searched_section": "",
+        "note": ""
+      }
+    ],
+    "placeholders": [
+      {
+        "pointer": "/offer/total_issue_crore",
+        "page": 1,
+        "quote": "Up to [●] Equity Shares having face value of ₹10 each aggregating up to ₹[●] million",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/offer/offer_for_sale_crore",
+        "page": 1,
+        "quote": "Up to 3,200,000 Equity Shares having face value of ₹10 each aggregating up to ₹[●] million",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/offer/total_issue_shares",
+        "page": 1,
+        "quote": "Up to [●] Equity Shares having face value of ₹10 each aggregating up to ₹[●] million",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/offer/fresh_issue_shares",
+        "page": 1,
+        "quote": "Up to [●] Equity Shares having face value of ₹10 each aggregating up to ₹ 30,000 million",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/offer/price_band_low_rupees",
+        "page": 499,
+        "quote": "The Floor Price of Equity Shares is ₹ [●] per Equity Share",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/offer/price_band_high_rupees",
+        "page": 499,
+        "quote": "the Cap Price is ₹[●] per Equity Share",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/use_of_proceeds/offer_expenses_crore",
+        "page": 139,
+        "quote": "The total expenses of the Offer are estimated to be approximately ₹[●] million.",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/use_of_proceeds/net_proceeds_crore",
+        "page": 133,
+        "quote": "Net Proceeds [●]",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      },
+      {
+        "pointer": "/capital_structure/paid_up_post_issue_crore",
+        "page": 101,
+        "quote": "[●] Equity Shares [•]",
+        "token": "bullet",
+        "fills_in": "prospectus"
+      }
+    ],
+    "caveats": []
+  },
+  "notes": "normalise-pilot-fills: page numbers normalised printed-folio -> page_no (offset +4; 32 rows, 5 placeholders); dropped zero-holding row capital_structure.shareholding[2].holder_category (matches teacher; FINDINGS §3); dropped gap for zero-holding category /capital_structure/shareholding/2/pre_issue_pct (disclosed as '-'/0, not 'not_disclosed')"
+}
