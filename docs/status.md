@@ -2,8 +2,9 @@
 
 Last updated: **2026-12-25**, session 17. Next: **resume on the desktop** — the source PDFs
 (`data/archive/`) and the parse toolchain (PyMuPDF/docling) live there, not on this laptop. The 5
-labels are ready to PR from either machine; the +25 dossiers must be regenerated on the desktop
-(parse + segment + `dossier --zip`), with the dossier HOWTO already fixed this session.
+labels are open as **PR #1** (merge it here or on the desktop); the +25 dossiers must be
+regenerated on the desktop (parse + segment + `dossier --zip`), with the dossier HOWTO already
+fixed this session.
 
 **Read order:** this file → `AGENTS.md` → `docs/roadmap.md` §3 D33 + §4 O25 →
 `docs/gold/FINDINGS-pilot-normalization-2026-12-25.md` (this session) →
@@ -37,7 +38,7 @@ desktop** (everything is committed and pushed to `master`).
 | O25 tooling | + session 17: `value_crore` auto-derivation (INR + known unit), placeholder-wins-over-gap in `reconstruct_gold_label`, `24_submit_gold.py` reports reconstructed counts |
 | O25 vendor + pricing | Shivakumar CA, ₹3,000/report incl GST, 5-report trial agreed |
 | Teacher packs (5 pilot) | 173 rows, 0 wrong values, 173/173 verbatim; recall gaps named (unchanged) |
-| **O25 pilot run** | **5/5 fills received; all normalised + dry-run clean** (bajaj 27 leaves, bazaar 39, belstar 35, le-travenues 35, waaree 36); **labels not committed**; hrs/doc dropped (flat pricing) |
+| **O25 pilot run** | **5/5 fills received; all normalised + dry-run clean** (bajaj 27 leaves, bazaar 39, belstar 35, le-travenues 35, waaree 36); **labels open as PR #1**; hrs/doc dropped (flat pricing) |
 | Baselines / P4–P7 | unchanged |
 
 ## Session 17 outcomes to carry forward
@@ -75,9 +76,8 @@ desktop** (everything is committed and pushed to `master`).
 2. **hrs/doc dropped** — flat per-report pricing monetises the time, and a self-reported figure
    would be incentive-contaminated; the +25→100 decision uses measured accuracy + known cost +
    staged delivery instead (roadmap O25 amended).
-3. **Open the gold PR** for the 5 normalised labels:
-   `python scripts/24_submit_gold.py --fill --glob "runs/2026-12-25-normalize-pilot-fills/*.fill.json"`
-   → review the diff; merge.
+3. **Gold PR #1 is open** (`github.com/Ramshreyas/IndCorp/pull/1`, branch `gold-submit/…`) carrying
+   the 5 normalised labels; review the diff and merge (here or on the desktop).
 4. **Prepare the +25 dossiers — on the desktop.** The dossier HOWTO is already fixed this session
    (money rule + shareholding rule, `94e6920`). On the desktop: parse the 25 test docs
    (`09_parse_batch.py` / `08_parse.py` per doc) → `12_segment.py` →
@@ -178,8 +178,9 @@ incentive-contaminated (read as payment → inflated). The +25→100 decision us
 known cost + staged delivery instead.
 
 **Close (2026-12-25):** session ends on the laptop. Everything is committed and pushed to `master`
-(through `94e6920`). The +25 dossier generation is blocked here — no `data/archive/` source PDFs
-and no PyMuPDF/docling — so the next session resumes on the **desktop**, where the full corpus and
+(through `0daf2bd`). **Gold PR #1 opened** (`github.com/Ramshreyas/IndCorp/pull/1`) with the 5
+normalised labels. The +25 dossier generation is blocked here — no `data/archive/` source PDFs and
+no PyMuPDF/docling — so the next session resumes on the **desktop**, where the full corpus and
 parse toolchain live. The dossier HOWTO (money rule + shareholding rule) is already fixed for the
 +25.
 
